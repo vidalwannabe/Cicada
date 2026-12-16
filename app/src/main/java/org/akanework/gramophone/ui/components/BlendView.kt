@@ -1,19 +1,11 @@
 package org.akanework.gramophone.ui.components
 
 import android.animation.ValueAnimator
-import android.content.ContentResolver
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.util.AttributeSet
 import android.view.WindowManager
 import android.view.animation.AnimationUtils
@@ -22,16 +14,17 @@ import android.widget.ImageSwitcher
 import android.widget.ImageView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.doOnLayout
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.akanework.gramophone.R
-import java.io.FileNotFoundException
-import java.io.InputStream
+import org.akanework.gramophone.designsystem.CicadaMotion
+import org.akanework.gramophone.ui.components.background.BlendArtwork
+import org.akanework.gramophone.ui.components.background.loadBlendArtwork
 import kotlin.math.ceil
 
 class BlendView @JvmOverloads constructor(
@@ -46,19 +39,18 @@ class BlendView @JvmOverloads constructor(
     private val imageViewBG: ImageSwitcher
     private val rotateFrame: ConstraintLayout
 
-    private var isAnimationOngoing: Boolean = true
-    private val handler = Handler(Looper.getMainLooper())
     private val overlayColor = ContextCompat.getColor(context, R.color.contrast_blendOverlayColor)
-    private var previousBitmap: Bitmap? = null
+    private var artworkScope: CoroutineScope? = null
+    private var artworkJob: Job? = null
+    private var pendingUri: Uri? = null
+    private var artwork: BlendArtwork? = null
+    private var blurAnimator: ValueAnimator? = null
+    private var rotationRequested = false
 
-    companion object {
-        const val VIEW_TRANSIT_DURATION: Long = 400
-        const val FULL_BLUR_RADIUS: Float = 80F
-        const val SHALLOW_BLUR_RADIUS: Float = 60F
-        const val UPDATE_RUNNABLE_INTERVAL: Long = 34
-        const val CYCLE: Int = 360
-        const val SATURATION_FACTOR: Float = 2.5F
-        const val PICTURE_SIZE: Int = 60
+    private companion object {
+        const val FULL_BLUR_RADIUS = 80f
+        const val SHALLOW_BLUR_RADIUS = 60f
+        const val CYCLE = 360
     }
 
     init {
@@ -77,10 +69,10 @@ class BlendView @JvmOverloads constructor(
 
     private fun initializeImageSwitchers() {
         val animationIn = AnimationUtils.loadAnimation(context, android.R.anim.fade_in).apply {
-            duration = VIEW_TRANSIT_DURATION
+            duration = CicadaMotion.BACKGROUND_FADE_MS
         }
         val animationOut = AnimationUtils.loadAnimation(context, android.R.anim.fade_out).apply {
-            duration = VIEW_TRANSIT_DURATION
+            duration = CicadaMotion.BACKGROUND_FADE_MS
         }
         val factoryList = listOf(imageViewTS, imageViewBE, imageViewBG)
 
@@ -108,6 +100,24 @@ class BlendView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         adjustViewScale()
+        artworkScope = MainScope()
+        pendingUri?.let(::setImageUri)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(rotationRunnable)
+        blurAnimator?.end()
+        blurAnimator = null
+        artworkScope?.cancel()
+        artworkScope = null
+        artworkJob = null
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        removeCallbacks(rotationRunnable)
+        if (isVisible && rotationRequested) scheduleRotation()
     }
 
     private fun adjustViewScale() {
@@ -126,140 +136,66 @@ class BlendView @JvmOverloads constructor(
         }
     }
 
-    fun setImageUri(uri: Uri) {
-        CoroutineScope(Dispatchers.IO).launch {
-            val originalBitmap = getBitmapFromUri(context.contentResolver, uri)
-            if (originalBitmap != null && !areBitmapsSame(originalBitmap, previousBitmap)) {
-                enhanceBitmap(originalBitmap).let { enhancedBitmap ->
-                    withContext(Dispatchers.Main) {
-                        updateImageViews(enhancedBitmap)
-                    }
-                }
-                previousBitmap = originalBitmap
-            } else if (originalBitmap == null) {
-                withContext(Dispatchers.Main) {
-                    clearImageViews()
-                }
-                previousBitmap = null
-            }
+    fun setImageUri(uri: Uri?) {
+        artworkJob?.cancel()
+        pendingUri = uri
+        if (uri == null) {
+            renderArtwork(null)
+            return
+        }
+        // The load resumes on reattachment if the view was detached during decoding.
+        artworkJob = artworkScope?.launch {
+            val result = context.contentResolver.loadBlendArtwork(uri, artwork)
+            pendingUri = null
+            renderArtwork(result)
         }
     }
 
-    private fun updateImageViews(bitmap: Bitmap) {
-        imageViewTS.setImageDrawable(cropTopLeftQuarter(bitmap).toDrawable(resources))
-        imageViewBE.setImageDrawable(cropBottomRightQuarter(bitmap).toDrawable(resources))
-        imageViewBG.setImageDrawable(bitmap.toDrawable(resources))
-    }
-
-    private fun clearImageViews() {
-        imageViewTS.setImageDrawable(null)
-        imageViewBE.setImageDrawable(null)
-        imageViewBG.setImageDrawable(null)
+    private fun renderArtwork(next: BlendArtwork?) {
+        if (next === artwork) return
+        artwork = next
+        imageViewTS.setImageDrawable(next?.topLeft?.toDrawable(resources))
+        imageViewBE.setImageDrawable(next?.bottomRight?.toDrawable(resources))
+        imageViewBG.setImageDrawable(next?.background?.toDrawable(resources))
     }
 
     fun animateBlurRadius(enlarge: Boolean, duration: Long) {
         val fromVal = if (enlarge) SHALLOW_BLUR_RADIUS else FULL_BLUR_RADIUS
         val toVal = if (enlarge) FULL_BLUR_RADIUS else SHALLOW_BLUR_RADIUS
-        ValueAnimator.ofFloat(fromVal, toVal).apply {
+        blurAnimator?.cancel()
+        blurAnimator = ValueAnimator.ofFloat(fromVal, toVal).apply {
             this.duration = duration
             addUpdateListener { animator ->
                 val radius = animator.animatedValue as Float
-                val renderEffect = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.MIRROR)
-                post { this@BlendView.setRenderEffect(renderEffect) }
+                setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.MIRROR))
             }
             start()
         }
     }
 
     fun startRotationAnimation() {
-        if (this.alpha > 0) {
-            handler.removeCallbacks(rotationRunnable)
-            isAnimationOngoing = true
-            handler.postDelayed(rotationRunnable, UPDATE_RUNNABLE_INTERVAL)
-        }
+        rotationRequested = true
+        removeCallbacks(rotationRunnable)
+        scheduleRotation()
     }
 
     fun stopRotationAnimation() {
-        handler.removeCallbacks(rotationRunnable)
-        isAnimationOngoing = false
+        rotationRequested = false
+        removeCallbacks(rotationRunnable)
     }
 
+    private fun scheduleRotation() {
+        if (isShown && windowVisibility == VISIBLE && alpha > 0f) {
+            postDelayed(rotationRunnable, CicadaMotion.BACKGROUND_FRAME_MS)
+        }
+    }
 
     private val rotationRunnable = object : Runnable {
         override fun run() {
             imageViewTS.rotation = (imageViewTS.rotation + 1.2f) % CYCLE
             imageViewBE.rotation = (imageViewBE.rotation + .67f) % CYCLE
             rotateFrame.rotation = (rotateFrame.rotation - .6f) % CYCLE
-            if (isAnimationOngoing) {
-                handler.postDelayed(this, UPDATE_RUNNABLE_INTERVAL)
-            }
+            if (rotationRequested) scheduleRotation()
         }
-    }
-
-    private fun getBitmapFromUri(contentResolver: ContentResolver, uri: Uri): Bitmap? {
-        var inputStream: InputStream? = null
-        return try {
-            inputStream = contentResolver.openInputStream(uri)
-            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeStream(inputStream, null, options)
-            inputStream?.close()
-
-            options.inSampleSize = calculateInSampleSize(options)
-            options.inJustDecodeBounds = false
-            inputStream = contentResolver.openInputStream(uri)
-            BitmapFactory.decodeStream(inputStream, null, options)
-        } catch (e: FileNotFoundException) {
-            e.printStackTrace()
-            null
-        } finally {
-            inputStream?.close()
-        }
-    }
-
-    private fun calculateInSampleSize(options: BitmapFactory.Options): Int {
-        val (height, width) = options.run { outHeight to outWidth }
-        var inSampleSize = 1
-        if (height > PICTURE_SIZE || width > PICTURE_SIZE) {
-            val halfHeight = height / 2
-            val halfWidth = width / 2
-            while ((halfHeight / inSampleSize) >= PICTURE_SIZE && (halfWidth / inSampleSize) >= PICTURE_SIZE) {
-                inSampleSize *= 2
-            }
-        }
-        return inSampleSize
-    }
-
-    private fun enhanceBitmap(bitmap: Bitmap): Bitmap {
-        val width = bitmap.width
-        val height = bitmap.height
-
-        val enhancedBitmap = createBitmap(width, height)
-        enhancedBitmap.density = bitmap.density
-
-        val enhancePaint = Paint()
-        val colorMatrix = ColorMatrix().apply { setSaturation(SATURATION_FACTOR) }
-        enhancePaint.colorFilter = ColorMatrixColorFilter(colorMatrix)
-
-        val canvas = Canvas(enhancedBitmap)
-        canvas.drawBitmap(bitmap, 0f, 0f, enhancePaint)
-
-        return enhancedBitmap
-    }
-
-
-    private fun cropTopLeftQuarter(bitmap: Bitmap): Bitmap {
-        val quarterWidth = bitmap.width / 2
-        val quarterHeight = bitmap.height / 2
-        return Bitmap.createBitmap(bitmap, 0, 0, quarterWidth, quarterHeight)
-    }
-
-    private fun cropBottomRightQuarter(bitmap: Bitmap): Bitmap {
-        val quarterWidth = bitmap.width / 2
-        val quarterHeight = bitmap.height / 2
-        return Bitmap.createBitmap(bitmap, quarterWidth, quarterHeight, quarterWidth, quarterHeight)
-    }
-
-    private fun areBitmapsSame(b1: Bitmap?, b2: Bitmap?): Boolean {
-        return b1 != null && b2 != null && b1.width == b2.width && b1.height == b2.height && b1.sameAs(b2)
     }
 }

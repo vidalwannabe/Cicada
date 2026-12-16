@@ -14,7 +14,7 @@
         android:layout_height="match_parent"
         android:layout_marginEnd="48dp"
         android:orientation="horizontal"
-        android:paddingStart="24dp">
+        android:paddingStart="@dimen/cicada_row_inset">
 
         <com.google.android.material.card.MaterialCardView
             style="?materialCardViewFilledStyle"
@@ -41,7 +41,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical"
-            android:layout_marginStart="18dp"
+            android:layout_marginStart="@dimen/cicada_row_cover_gap"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -53,7 +53,7 @@
                 android:singleLine="true"
                 android:textColor="@color/contrast_colorOnSurface"
                 android:textFontWeight="400"
-                android:textSize="17sp"
+                android:textSize="@dimen/cicada_row_title"
                 tools:targetApi="p"
                 tools:text="Example Title" />
 

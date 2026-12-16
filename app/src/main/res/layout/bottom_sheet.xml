@@ -123,7 +123,7 @@
         android:transformPivotY="0dp"
         android:background="@android:color/transparent"
         app:cardBackgroundColor="@android:color/transparent"
-        app:cardCornerRadius="4dp"
+        app:cardCornerRadius="@dimen/cicada_cover_radius_small"
         app:strokeColor="#0DFFFFFF"
         app:strokeWidth="0.7dp">
 

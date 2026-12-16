@@ -17,7 +17,6 @@
 
 package org.akanework.gramophone.ui.components
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.res.ColorStateList
 import android.os.Handler
@@ -43,11 +42,8 @@ import androidx.core.view.doOnLayout
 import androidx.core.view.doOnNextLayout
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
-import androidx.preference.PreferenceManager
 import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.Disposable
@@ -58,15 +54,13 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetBehavior.BottomSheetCallback
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.akanework.gramophone.BuildConfig
 import org.akanework.gramophone.R
-import org.akanework.gramophone.logic.GramophonePlaybackService
+import org.akanework.gramophone.core.playback.PlaybackState
 import org.akanework.gramophone.logic.clone
 import org.akanework.gramophone.logic.dpToPx
-import org.akanework.gramophone.logic.getBooleanStrict
-import org.akanework.gramophone.logic.playOrPause
 import org.akanework.gramophone.logic.ui.MyBottomSheetBehavior
 import org.akanework.gramophone.logic.utils.EnvUtils
 import org.akanework.gramophone.logic.visibilityChanged
@@ -75,7 +69,7 @@ import org.akanework.gramophone.ui.MainActivity
 
 class PlayerBottomSheet private constructor(
     context: Context, attributeSet: AttributeSet?, defStyleAttr: Int, defStyleRes: Int
-) : FrameLayout(context, attributeSet, defStyleAttr, defStyleRes), Player.Listener, DefaultLifecycleObserver {
+) : FrameLayout(context, attributeSet, defStyleAttr, defStyleRes), DefaultLifecycleObserver {
 
     constructor(context: Context, attributeSet: AttributeSet?) : this(context, attributeSet, 0, 0)
 
@@ -83,9 +77,9 @@ class PlayerBottomSheet private constructor(
         const val TAG = "PlayerBottomSheet"
     }
 
-    private var sessionToken: SessionToken? = null
+    private var sessionJob: Job? = null
+    private var stateJob: Job? = null
     private var lastDisposable: Disposable? = null
-    private var controllerFuture: ListenableFuture<MediaController>? = null
     private var standardBottomSheetBehavior: MyBottomSheetBehavior<FrameLayout>? = null
     private var bottomSheetBackCallback: OnBackPressedCallback? = null
     val fullPlayer: FullBottomSheet
@@ -100,13 +94,10 @@ class PlayerBottomSheet private constructor(
 
     private val activity
         get() = context as MainActivity
-    private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+    private val playback get() = activity.playback
     private val lifecycleOwner: LifecycleOwner
         get() = activity
     private val handler = Handler(Looper.getMainLooper())
-    private val instance: MediaController?
-        get() = if (controllerFuture?.isDone == false || controllerFuture?.isCancelled == true)
-            null else controllerFuture?.get()
     private var lastActuallyVisible: Boolean? = null
     private var lastMeasuredHeight: Int? = null
     var visible = false
@@ -114,7 +105,7 @@ class PlayerBottomSheet private constructor(
             if (field != value) {
                 field = value
                 standardBottomSheetBehavior?.state =
-                    if ((instance?.mediaItemCount ?: 0) > 0 && value) {
+                    if (playback.state.value?.hasQueue == true && value) {
                         if (standardBottomSheetBehavior?.state
                             != BottomSheetBehavior.STATE_EXPANDED
                         )
@@ -167,12 +158,12 @@ class PlayerBottomSheet private constructor(
 
         bottomSheetPreviewControllerButton.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-            instance?.playOrPause()
+            playback.togglePlayback()
         }
 
         bottomSheetPreviewNextButton.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-            instance?.seekToNextMediaItem()
+            playback.next()
         }
     }
 
@@ -202,7 +193,7 @@ class PlayerBottomSheet private constructor(
                     fullPlayer.visibility = VISIBLE
                     previewPlayer.visibility = VISIBLE
                     bottomSheetPreviewCoverFrame.visibility = VISIBLE
-                    if (instance?.isPlaying == true) {
+                    if (playback.state.value?.isPlaying == true) {
                         bottomSheetBlendView.startRotationAnimation()
                     }
                     if (!isDarkMode && !insetController.isAppearanceLightStatusBars) {
@@ -221,7 +212,7 @@ class PlayerBottomSheet private constructor(
                     fullPlayer.alpha = 1f
                     bottomSheetPreviewCoverFrame.visibility = GONE
                     fullPlayer.changeBottomCoverVisibility(VISIBLE)
-                    if (instance?.isPlaying == true) {
+                    if (playback.state.value?.isPlaying == true) {
                         bottomSheetBlendView.startRotationAnimation()
                     }
                     bottomSheetBackCallback!!.isEnabled = true
@@ -373,13 +364,15 @@ class PlayerBottomSheet private constructor(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        lastDisposable?.dispose()
+        lastDisposable = null
         lastActuallyVisible = null
         lastMeasuredHeight = null
         fullPlayer.minimize = null
         fullPlayer.bottomSheetFullBlendView = null
         lifecycleOwner.lifecycle.removeObserver(this)
-        standardBottomSheetBehavior!!.removeBottomSheetCallback(bottomSheetCallback)
-        bottomSheetBackCallback!!.remove()
+        standardBottomSheetBehavior?.removeBottomSheetCallback(bottomSheetCallback)
+        bottomSheetBackCallback?.remove()
         standardBottomSheetBehavior = null
         onStop(lifecycleOwner)
     }
@@ -476,13 +469,8 @@ class PlayerBottomSheet private constructor(
             .toWindowInsets()!!
     }
 
-    fun getPlayer(): MediaController? = instance
-
-    override fun onMediaItemTransition(
-        mediaItem: MediaItem?,
-        reason: Int,
-    ) {
-        if ((instance?.mediaItemCount ?: 0) > 0) {
+    private fun renderTrack(mediaItem: MediaItem?, hasQueue: Boolean) {
+        if (hasQueue) {
             lastDisposable?.dispose()
             lastDisposable = context.imageLoader.enqueue(ImageRequest.Builder(context).apply {
                 target(onSuccess = {
@@ -494,44 +482,36 @@ class PlayerBottomSheet private constructor(
                 scale(Scale.FILL)
                 error(R.drawable.ic_default_cover)
             }.build())
-            mediaItem?.mediaMetadata?.artworkUri?.let {
-                bottomSheetBlendView.setImageUri(
-                    it
-                )
-            }
+            bottomSheetBlendView.setImageUri(mediaItem?.mediaMetadata?.artworkUri)
             bottomSheetPreviewTitle.text = mediaItem?.mediaMetadata?.title
         } else {
             lastDisposable?.dispose()
             lastDisposable = null
         }
-        var newState = standardBottomSheetBehavior!!.state
-        if ((instance?.mediaItemCount ?: 0) > 0 && visible) {
-            if (newState != BottomSheetBehavior.STATE_EXPANDED) {
-                newState = BottomSheetBehavior.STATE_COLLAPSED
-            }
-        } else {
-            newState = BottomSheetBehavior.STATE_HIDDEN
-        }
-        handler.post {
-            // if we are destroyed after onMediaItemTransition but before this runs,
-            // standardBottomSheetBehavior will be null
-            standardBottomSheetBehavior?.state = newState
+        // Defer position changes until after layout. Re-read the current visibility
+        // in case a new screen or another track arrived before the posted callback.
+        handler.removeCallbacks(syncVisibility)
+        handler.post(syncVisibility)
+    }
+
+    private val syncVisibility = Runnable {
+        val sheet = standardBottomSheetBehavior ?: return@Runnable
+        if (!visible || playback.state.value?.hasQueue != true) {
+            sheet.state = BottomSheetBehavior.STATE_HIDDEN
+        } else if (sheet.state != BottomSheetBehavior.STATE_EXPANDED) {
+            sheet.state = BottomSheetBehavior.STATE_COLLAPSED
         }
     }
 
-    override fun onIsPlayingChanged(isPlaying: Boolean) {
-        onPlaybackStateChanged(instance?.playbackState ?: Player.STATE_IDLE)
-    }
-
-    override fun onPlaybackStateChanged(playbackState: Int) {
-        if (playbackState == Player.STATE_BUFFERING) return
+    private fun renderTransport(state: PlaybackState) {
+        if (state.isBuffering) return
         val myTag = bottomSheetPreviewControllerButton.getTag(R.id.play_next) as Int?
-        if (instance?.isPlaying == true && myTag != 1) {
+        if (state.isPlaying && myTag != 1) {
             bottomSheetPreviewControllerButton.icon =
                 AppCompatResources.getDrawable(context, R.drawable.ic_nowplaying_mp_pause)
             bottomSheetPreviewControllerButton.setTag(R.id.play_next, 1)
             bottomSheetBlendView.startRotationAnimation()
-        } else if (instance?.isPlaying == false && myTag != 2) {
+        } else if (!state.isPlaying && myTag != 2) {
             bottomSheetPreviewControllerButton.icon =
                 AppCompatResources.getDrawable(context, R.drawable.ic_nowplaying_mp_play)
             bottomSheetPreviewControllerButton.setTag(R.id.play_next, 2)
@@ -540,41 +520,44 @@ class PlayerBottomSheet private constructor(
     }
 
     override fun onStart(owner: LifecycleOwner) {
-        super.onStart(owner)
-        sessionToken =
-            SessionToken(context, ComponentName(context, GramophonePlaybackService::class.java))
-        controllerFuture =
-            MediaController
-                .Builder(context, sessionToken!!)
-                .setListener(fullPlayer.sessionListener)
-                .buildAsync()
-        controllerFuture!!.addListener(
-            {
-                instance?.addListener(this)
-                onPlaybackStateChanged(instance?.playbackState ?: Player.STATE_IDLE)
-                onMediaItemTransition(
-                    instance?.currentMediaItem,
-                    Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
-                )
-                if ((activity.consumeAutoPlay() || prefs.getBooleanStrict(
-                        "autoplay",
-                        false
-                    )) && instance?.isPlaying != true
-                ) {
-                    instance?.play()
+        // Binding starts only once the view has measured its bottom-sheet behavior.
+        // A delayed connection can never bind a view that has already detached.
+        sessionJob = owner.lifecycleScope.launch {
+            activity.playbackSession.collect { controller ->
+                if (controller != null) fullPlayer.onStart(controller)
+                else fullPlayer.onStop()
+            }
+        }
+        stateJob = owner.lifecycleScope.launch {
+            var previous: PlaybackState? = null
+            playback.state.collect { state ->
+                if (state == null) {
+                    if (previous != null) {
+                        bottomSheetBlendView.stopRotationAnimation()
+                        bottomSheetPreviewControllerButton.setTag(R.id.play_next, null)
+                        renderTrack(null, false)
+                        previous = null
+                    }
+                    return@collect
                 }
-            },
-            MoreExecutors.directExecutor(),
-        )
-        fullPlayer.onStart(controllerFuture!!)
+                if (previous?.item != state.item || previous?.hasQueue != state.hasQueue) {
+                    renderTrack(state.item, state.hasQueue)
+                }
+                renderTransport(state)
+                previous = state
+            }
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        super.onStop(owner)
+        sessionJob?.cancel()
+        stateJob?.cancel()
+        sessionJob = null
+        stateJob = null
+        handler.removeCallbacks(syncVisibility)
         fullPlayer.onStop()
-        instance?.removeListener(this)
-        instance?.release()
-        controllerFuture?.cancel(true)
-        controllerFuture = null
+        // Force a transport refresh after resume, even for the same playing track.
+        bottomSheetPreviewControllerButton.setTag(R.id.play_next, null)
+        bottomSheetBlendView.stopRotationAnimation()
     }
 }

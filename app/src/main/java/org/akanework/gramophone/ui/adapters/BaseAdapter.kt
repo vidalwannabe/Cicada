@@ -42,9 +42,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil3.dispose
-import coil3.load
-import coil3.request.error
-import coil3.request.placeholder
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.divider.MaterialDivider
 import kotlinx.coroutines.sync.Semaphore
@@ -54,7 +51,6 @@ import org.akanework.gramophone.logic.getStringStrict
 import org.akanework.gramophone.logic.ui.DefaultItemHeightHelper
 import org.akanework.gramophone.logic.ui.ItemHeightHelper
 import org.akanework.gramophone.logic.ui.MyRecyclerView
-import org.akanework.gramophone.logic.ui.coolCrossfade
 import org.akanework.gramophone.logic.utils.FileOpUtils
 import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.ui.MainActivity
@@ -231,6 +227,7 @@ abstract class BaseAdapter<T>(
         val songCover: ImageView = view.findViewById(R.id.cover)
         val title: TextView = view.findViewById(R.id.title)
         val subTitle: TextView? = view.findViewById(R.id.artist)
+        internal val card = MediaCardBinding(songCover, title, subTitle)
         val moreButton: MaterialButton = view.findViewById(R.id.more)
         val divider: MaterialDivider? = view.findViewById(R.id.divider_list)
     }
@@ -320,20 +317,14 @@ abstract class BaseAdapter<T>(
         // and ensure calls to this method go in order
         // to prevent funny IndexOutOfBoundsException crashes
         val newList = ArrayList(srcList ?: rawList)
+        val requestedOrder = sortType
+        val requestedComparator = comparator
         if (!listLock.tryAcquire()) {
             throw IllegalStateException("listLock already held, add now = true to the caller")
         }
         return {
             try {
-                if (sortType == Sorter.Type.NativeOrderDescending) {
-                    newList.reverse()
-                } else if (sortType != Sorter.Type.NativeOrder) {
-                    newList.sortWith { o1, o2 ->
-                        if (isPinned(o1) && !isPinned(o2)) -1
-                        else if (!isPinned(o1) && isPinned(o2)) 1
-                        else comparator?.compare(o1, o2) ?: 0
-                    }
-                }
+                newList.orderForLibrary(requestedOrder, requestedComparator, ::isPinned)
                 val diff = if (((list.isNotEmpty() && newList.isNotEmpty()) || allowDiffUtils) && canDiff)
                     DiffUtil.calculateDiff(SongDiffCallback(list, newList)) else null
                 val oldCount = list.size
@@ -404,12 +395,8 @@ abstract class BaseAdapter<T>(
             }
         }
         val item = list[position]
-        holder.title.text = titleOf(item) ?: virtualTitleOf(item)
-        holder.subTitle?.text = subTitleOf(item)
-        holder.songCover.load(coverOf(item)) {
-            coolCrossfade(true)
-            placeholder(defaultCover)
-            error(defaultCover)
+        holder.card.bind(titleOf(item) ?: virtualTitleOf(item), coverOf(item), defaultCover) {
+            subTitleOf(item)
         }
         holder.itemView.setOnClickListener { onClick(item) }
         holder.moreButton.setOnClickListener {

@@ -38,8 +38,8 @@ object DatabaseUtils {
                     favouritePlaylistId = favouritePlaylist.playlist.playlistId
                 }
                 withContext(Dispatchers.Main) {
-                    libraryViewModel.privatePlaylistList.value = internalList
                     libraryViewModel.privatePlaylistId = favouritePlaylistId
+                    libraryViewModel.privatePlaylistList.value = internalList
                 }
             }
         } catch (e: Exception) {

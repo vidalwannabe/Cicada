@@ -17,6 +17,12 @@
 
 package org.akanework.gramophone.ui
 
+import android.content.Context
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.akanework.gramophone.logic.utils.DatabaseUtils
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.media3.common.MediaItem
@@ -46,4 +52,15 @@ class LibraryViewModel : ViewModel() {
     val privateAlbumList: MutableList<MediaStoreUtils.Album> = mutableListOf()
     val recommendList: MutableLiveData<RecommendationFactory.RecommendList> = MutableLiveData()
     var privatePlaylistId: Long = 0
+    private val favoriteWrites = Mutex()
+
+    fun setFavorite(id: Long, checked: Boolean, application: Context) {
+        // Persist rapid taps in sequence even when the activity rotates mid-write.
+        viewModelScope.launch {
+            favoriteWrites.withLock {
+                if (checked) DatabaseUtils.favouriteSong(id, this@LibraryViewModel, application)
+                else DatabaseUtils.removeFavouriteSong(id, this@LibraryViewModel, application)
+            }
+        }
+    }
 }

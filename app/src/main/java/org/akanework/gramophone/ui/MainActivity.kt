@@ -41,13 +41,17 @@ import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.preference.PreferenceManager
 import coil3.imageLoader
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import kotlinx.coroutines.CoroutineScope
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.akanework.gramophone.R
+import org.akanework.gramophone.core.playback.PlaybackConnection
+import org.akanework.gramophone.core.playback.PlaybackController
 import org.akanework.gramophone.logic.enableEdgeToEdgeProperly
+import org.akanework.gramophone.logic.getBooleanStrict
 import org.akanework.gramophone.logic.postAtFrontOfQueueAsync
 import org.akanework.gramophone.logic.utils.MediaStoreUtils.updateLibraryWithInCoroutine
 import org.akanework.gramophone.ui.components.PlayerBottomSheet
@@ -77,6 +81,9 @@ class MainActivity : AppCompatActivity() {
     private val reportFullyDrawnRunnable = Runnable { if (!ready) reportFullyDrawn() }
     private var ready = false
     private var autoPlay = false
+    private lateinit var playbackConnection: PlaybackConnection
+    val playback: PlaybackController get() = playbackConnection
+    internal val playbackSession get() = playbackConnection.session
     lateinit var playerBottomSheet: PlayerBottomSheet
         private set
     private lateinit var intentSender: ActivityResultLauncher<IntentSenderRequest>
@@ -92,7 +99,7 @@ class MainActivity : AppCompatActivity() {
     fun updateLibrary(then: (() -> Unit)? = null) {
         // If library load takes more than 3s, exit splash to avoid ANR
         if (!ready) handler.postDelayed(reportFullyDrawnRunnable, 3000)
-        CoroutineScope(Dispatchers.Default).launch {
+        lifecycleScope.launch(Dispatchers.Default) {
             updateLibraryWithInCoroutine(libraryViewModel, this@MainActivity) {
                 if (!ready) reportFullyDrawn()
                 then?.let { it() }
@@ -146,6 +153,11 @@ class MainActivity : AppCompatActivity() {
             )
         )
         playerBottomSheet = findViewById(R.id.player_layout)
+        playbackConnection = PlaybackConnection(this, playerBottomSheet.fullPlayer.sessionListener) {
+            consumeAutoPlay() || PreferenceManager.getDefaultSharedPreferences(this)
+                .getBooleanStrict("autoplay", false)
+        }
+        lifecycle.addObserver(playbackConnection)
         bottomNavigationView = findViewById(R.id.bottom_nav)
         container = findViewById(R.id.container)
 
@@ -193,9 +205,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             // If all permissions are granted, we can update library now.
             if (libraryViewModel.mediaItemList.value == null) {
-                updateLibrary {
-                    playerBottomSheet.fullPlayer.updateFavStatus()
-                }
+                updateLibrary()
             } else reportFullyDrawn() // <-- when recreating activity due to rotation
         }
     }
@@ -231,9 +241,7 @@ class MainActivity : AppCompatActivity() {
             if (grantResults.isNotEmpty() &&
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
             ) {
-                updateLibrary {
-                    playerBottomSheet.fullPlayer.updateFavStatus()
-                }
+                updateLibrary()
             } else {
                 reportFullyDrawn()
                 // TODO: Show a prompt here
@@ -267,7 +275,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         // https://github.com/androidx/media/issues/805
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-            && (getPlayer()?.playWhenReady != true || getPlayer()?.mediaItemCount == 0)
+            && (playbackSession.value?.playWhenReady != true || playbackSession.value?.mediaItemCount == 0)
         ) {
             val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             nm.cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
@@ -283,13 +291,7 @@ class MainActivity : AppCompatActivity() {
         container.scaleY = 1f - factor * 0.10f
     }
 
-    /**
-     * getPlayer:
-     *   Returns a media controller.
-     */
-    fun getPlayer() = playerBottomSheet.getPlayer()
-
-    fun consumeAutoPlay(): Boolean {
+    private fun consumeAutoPlay(): Boolean {
         return autoPlay.also { autoPlay = false }
     }
 }

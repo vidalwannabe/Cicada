@@ -25,7 +25,7 @@
             android:layout_gravity="center_vertical"
             android:background="@android:color/transparent"
             app:cardBackgroundColor="@android:color/transparent"
-            app:cardCornerRadius="4dp"
+            app:cardCornerRadius="@dimen/cicada_cover_radius_small"
             app:cardPreventCornerOverlap="false"
             app:strokeColor="#0DFFFFFF"
             app:strokeWidth="0.7dp">
@@ -45,7 +45,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical"
-            android:layout_marginStart="18dp"
+            android:layout_marginStart="@dimen/cicada_row_cover_gap"
             android:layout_marginEnd="16dp"
             android:layout_weight="1"
             android:orientation="vertical">
@@ -57,9 +57,9 @@
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:singleLine="true"
-                android:textColor="#EBFFFFFF"
+                android:textColor="@color/cicada_player_foreground"
                 android:textFontWeight="400"
-                android:textSize="17sp"
+                android:textSize="@dimen/cicada_row_title"
                 tools:text="Example Title" />
 
             <TextView
@@ -69,7 +69,7 @@
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:singleLine="true"
-                android:textColor="#66FFFFFF"
+                android:textColor="@color/cicada_player_secondary"
                 android:textFontWeight="400"
                 android:textSize="14sp"
                 tools:text="Example Artist" />

@@ -8,6 +8,7 @@ plugins {
     id("com.android.application")
     kotlin("android")
     kotlin("plugin.parcelize")
+    kotlin("plugin.compose")
     id("com.google.devtools.ksp")
 }
 
@@ -28,6 +29,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     packaging {
@@ -196,6 +198,12 @@ dependencies {
     implementation(files("../libs/lib-decoder-ffmpeg-release.aar"))
     implementation(projects.recyclerview)
     // --- below does not apply to release builds ---
+    // The compiler needs the runtime on the classpath. Only debug ships Compose.
+    add("releaseCompileOnly", "androidx.compose.runtime:runtime:1.7.8")
+    testImplementation("androidx.compose.runtime:runtime:1.7.8")
+    debugImplementation("androidx.activity:activity-compose:1.10.1")
+    debugImplementation("androidx.compose.ui:ui:1.7.8")
+    debugImplementation("androidx.compose.material3:material3:1.3.1")
     debugImplementation("com.squareup.leakcanary:leakcanary-android:3.0-alpha-8")
     testImplementation("junit:junit:4.13.2")
 }

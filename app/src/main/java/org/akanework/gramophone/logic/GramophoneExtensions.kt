@@ -52,7 +52,6 @@ import androidx.annotation.RequiresApi
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.Insets
 import androidx.core.net.toFile
-import androidx.core.os.BundleCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -76,14 +75,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import org.akanework.gramophone.BuildConfig
 import org.akanework.gramophone.R
-import org.akanework.gramophone.logic.GramophonePlaybackService.Companion.SERVICE_GET_LYRICS
-import org.akanework.gramophone.logic.GramophonePlaybackService.Companion.SERVICE_QUERY_TIMER
 import org.akanework.gramophone.logic.GramophonePlaybackService.Companion.SERVICE_SET_TIMER
-import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.ui.LibraryViewModel
 import org.akanework.gramophone.ui.MainActivity
 import org.akanework.gramophone.ui.components.CustomTextView
-import org.akanework.gramophone.ui.components.FullBottomSheet
+import org.akanework.gramophone.designsystem.CicadaMotion
 import org.akanework.gramophone.ui.fragments.BaseWrapperFragment
 import org.akanework.gramophone.ui.fragments.settings.MainSettingsFragment
 import java.io.File
@@ -225,13 +221,6 @@ inline fun Int.spToPx(context: Context): Int =
 inline fun Float.spToPx(context: Context): Float =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, this, context.resources.displayMetrics)
 
-fun MediaController.getTimer(): Int =
-    sendCustomCommand(
-        SessionCommand(SERVICE_QUERY_TIMER, Bundle.EMPTY),
-        Bundle.EMPTY
-    ).get().extras.getInt("duration")
-
-fun MediaController.hasTimer(): Boolean = getTimer() > 0
 fun MediaController.setTimer(value: Int) {
     sendCustomCommand(
         SessionCommand(SERVICE_SET_TIMER, Bundle.EMPTY).apply {
@@ -250,17 +239,6 @@ inline fun <reified T, reified U> HashMap<T, U>.putIfAbsentSupport(key: T, value
     }
 }
 
-@Suppress("UNCHECKED_CAST")
-fun MediaController.getLyrics(): MutableList<MediaStoreUtils.Lyric>? =
-    sendCustomCommand(
-        SessionCommand(SERVICE_GET_LYRICS, Bundle.EMPTY),
-        Bundle.EMPTY
-    ).get().extras.let {
-        (BundleCompat.getParcelableArray(it, "lyrics", MediaStoreUtils.Lyric::class.java)
-                as Array<MediaStoreUtils.Lyric>?)?.toMutableList()
-    }
-
-// https://twitter.com/Piwai/status/1529510076196630528
 fun Handler.postAtFrontOfQueueAsync(callback: Runnable) {
     sendMessageAtFrontOfQueue(Message.obtain(this, callback).apply {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
@@ -518,7 +496,7 @@ fun TextView.animateText(targetColor: Int, interpolator: TimeInterpolator) {
     colorAnimator.doOnEnd {
         setTextColor(targetColor)
     }
-    colorAnimator.duration = FullBottomSheet.LYRIC_SCROLL_DURATION
+    colorAnimator.duration = CicadaMotion.LYRIC_SCROLL_MS
     colorAnimator.interpolator = interpolator
     colorAnimator.start()
 }
@@ -535,7 +513,7 @@ fun CustomTextView.resetShader(interpolator: TimeInterpolator) {
         setDefaultGradient()
         setProgress(0f)
     }
-    colorAnimator.duration = FullBottomSheet.LYRIC_SCROLL_DURATION
+    colorAnimator.duration = CicadaMotion.LYRIC_SCROLL_MS
     colorAnimator.interpolator = interpolator
     colorAnimator.start()
 }
@@ -551,7 +529,7 @@ fun View.scaleText(targetScale: Float, interpolator: TimeInterpolator) {
         scaleX = targetScale
         scaleY = targetScale
     }
-    animator.duration = FullBottomSheet.LYRIC_SCROLL_DURATION
+    animator.duration = CicadaMotion.LYRIC_SCROLL_MS
     animator.interpolator = interpolator
     animator.start()
 }

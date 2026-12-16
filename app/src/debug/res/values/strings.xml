@@ -1,0 +1,9 @@
+<resources>
+    <string name="cicada_gallery" translatable="false">Cicada Gallery</string>
+    <string name="gallery_preview" translatable="false">Prévia visual sem áudio. Toque na letra para mudar o destaque ou escolha outra capa na lista.</string>
+    <string name="gallery_previous" translatable="false">Capa anterior</string>
+    <string name="gallery_next" translatable="false">Próxima capa</string>
+    <string name="gallery_play" translatable="false">Iniciar animação</string>
+    <string name="gallery_pause" translatable="false">Pausar animação</string>
+    <string name="gallery_volume" translatable="false">Volume simulado</string>
+</resources>

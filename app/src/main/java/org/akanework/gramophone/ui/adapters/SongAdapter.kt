@@ -22,7 +22,6 @@ import androidx.activity.viewModels
 import androidx.appcompat.widget.PopupMenu
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.MutableLiveData
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,9 +92,7 @@ class SongAdapter(
         updateList(songList, now = true, false)
     }
 
-    fun getSongList() = list
-
-    fun getActivity() = mainActivity
+    fun playAll(shuffle: Boolean) = mainActivity.playback.playAll(list, shuffle)
 
     private val viewModel: LibraryViewModel by mainActivity.viewModels()
 
@@ -104,13 +101,7 @@ class SongAdapter(
     }
 
     override fun onClick(item: MediaItem) {
-        val mediaController = mainActivity.getPlayer()
-        mediaController?.apply {
-            val songList = getSongList()
-            setMediaItems(songList, songList.indexOf(item), C.TIME_UNSET)
-            prepare()
-            play()
-        }
+        mainActivity.playback.playFrom(list, list.indexOf(item))
     }
 
     override fun onMenu(item: MediaItem, popupMenu: PopupMenu) {
@@ -119,11 +110,7 @@ class SongAdapter(
         popupMenu.setOnMenuItemClickListener { it1 ->
             when (it1.itemId) {
                 R.id.play_next -> {
-                    val mediaController = mainActivity.getPlayer()
-                    mediaController?.addMediaItem(
-                        mediaController.currentMediaItemIndex + 1,
-                        item,
-                    )
+                    mainActivity.playback.enqueueNext(listOf(item))
                     true
                 }
 
