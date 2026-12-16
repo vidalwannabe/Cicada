@@ -158,7 +158,7 @@
     <string name="settings_title_center_summary">Zentrierte Titel für den Vollbildmodus verwenden</string>
     <string name="settings_album_round_corner">Rundung für Albumcover</string>
     <string name="settings_crash_application_summary">Crash-O-Matic 3000</string>
-    <string name="settings_crash_application">Gramophone abstürzen lassen</string>
+    <string name="settings_crash_application">Cicada abstürzen lassen</string>
     <string name="opensource_info">Open-Source unter GPL-3.0
 \nCopyright © 2024 Akane Foundation</string>
 </resources>

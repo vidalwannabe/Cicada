@@ -43,7 +43,7 @@
     <string name="home_menu_shuffle">Odtwarzaj losowo</string>
     <string name="settings_play_on_launch_summary">Odtwarzaj muzykę po uruchomieniu odtwarzacza (jeśli playlista nie jest pusta)</string>
     <string name="category_genres">Gatunki</string>
-    <string name="settings_about_app">O Gramophone</string>
+    <string name="settings_about_app">O Cicada</string>
     <string name="natural_order">Domyślny</string>
     <string name="light">Jasny</string>
     <string name="settings_player_ui_summary">Zmodyfikuj interfejs odtwarzacza</string>
@@ -85,7 +85,7 @@
     <string name="dialog_album">Album</string>
     <string name="settings_color_accuracy">Dokładność kolorów</string>
     <string name="settings_default_progress_bar">Pasek postępu</string>
-    <string name="home_menu_about">O Gramophone</string>
+    <string name="home_menu_about">O Cicada</string>
     <string name="details">Szczegóły</string>
     <string name="home_menu_equalizer">Korekcja dźwięku</string>
     <string name="settings_skip_silence">Pomiń ciszę</string>

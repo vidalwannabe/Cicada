@@ -1,5 +1,7 @@
 package org.akanework.gramophone.ui.fragments
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -8,7 +10,6 @@ import android.widget.TextView
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.card.MaterialCardView
 import org.akanework.gramophone.BuildConfig
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.enableEdgeToEdgePaddingListener
@@ -25,7 +26,6 @@ class AboutFragment : BaseElevatedFragment(null) {
         val versionTag = BuildConfig.MY_VERSION_NAME + " · " + BuildConfig.RELEASE_TYPE
         val materialToolbar = rootView.findViewById<MaterialToolbar>(R.id.topAppBar)
         val nestedScrollView = rootView.findViewById<NestedScrollView>(R.id.nested)
-        val contributorCardView = rootView.findViewById<MaterialCardView>(R.id.contributor_frag)
 
         tagTextView.text = versionTag
 
@@ -36,14 +36,8 @@ class AboutFragment : BaseElevatedFragment(null) {
             requireActivity().supportFragmentManager.popBackStack()
         }
 
-        contributorCardView.setOnClickListener {
-            val supportFragmentManager = requireActivity().supportFragmentManager
-            supportFragmentManager
-                .beginTransaction()
-                .addToBackStack(System.currentTimeMillis().toString())
-                .hide(supportFragmentManager.fragments.let { it[it.size - 1] })
-                .add(R.id.container, AboutContributorFragment())
-                .commit()
+        rootView.findViewById<View>(R.id.github_profile).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.github_profile))))
         }
 
         return rootView
