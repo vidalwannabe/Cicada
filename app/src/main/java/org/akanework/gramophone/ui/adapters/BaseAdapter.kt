@@ -529,6 +529,10 @@ abstract class BaseAdapter<T>(
         )
     ) : Sorter.Helper<T>(typesSupported) {
         override fun getId(item: T): String {
+            // Repeated FLAC fields can describe entries without a dedicated MediaStore ID.
+            if (item is MediaStoreUtils.Artist || item is MediaStoreUtils.Genre) {
+                return item.title?.lowercase() ?: "<unknown>"
+            }
             return item.id.toString()
         }
 

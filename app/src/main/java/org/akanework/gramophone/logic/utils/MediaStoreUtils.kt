@@ -273,7 +273,10 @@ object MediaStoreUtils {
      * @param context
      * @return
      */
-    private fun getAllSongs(context: Context): LibraryStoreClass {
+    private fun getAllSongs(context: Context): LibraryStoreClass =
+        FlacCache(context).use { readLibrary(context, it) }
+
+    private fun readLibrary(context: Context, cache: FlacCache): LibraryStoreClass {
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
                 listOf(
                     "audio/x-wav",
@@ -296,7 +299,9 @@ object MediaStoreUtils {
                 MediaStore.Audio.Media.TRACK,
                 MediaStore.Audio.Media.DURATION,
                 MediaStore.Audio.Media.DATE_ADDED,
-                MediaStore.Audio.Media.DATE_MODIFIED
+                MediaStore.Audio.Media.DATE_MODIFIED,
+                MediaStore.Audio.Media.GENERATION_MODIFIED,
+                MediaStore.Audio.Media.SIZE
             ).apply {
                 if (hasImprovedMediaStore()) {
                     add(MediaStore.Audio.Media.GENRE)
@@ -328,12 +333,12 @@ object MediaStoreUtils {
         val shallowRoot = FileNode("shallow")
         val songs = mutableListOf<MediaItem>()
         val albumMap = hashMapOf<Long?, AlbumImpl>()
-        val artistMap = hashMapOf<Long?, Artist>()
+        val artistMap = linkedMapOf<String?, Artist>()
         val artistCacheMap = hashMapOf<String?, Long?>()
         val albumArtistMap = hashMapOf<String?, Pair<MutableList<Album>, MutableList<MediaItem>>>()
         // Note: it has been observed on a user's Pixel(!) that MediaStore assigned 3 different IDs
         // for "Unknown genre" (null genre tag), hence we practically ignore genre IDs as key
-        val genreMap = hashMapOf<String?, Genre>()
+        val genreMap = linkedMapOf<String?, Genre>()
         val dateMap = hashMapOf<Int?, Date>()
         val playlists = mutableListOf<Pair<Playlist, MutableList<Long>>>()
         var foundPlaylistContent = false
@@ -442,6 +447,8 @@ object MediaStoreUtils {
                 it.getColumnIndexOrThrow(MediaStore.Audio.Media.AUTHOR) else null
             val durationColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val addDateColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+            val generationColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.GENERATION_MODIFIED)
+            val sizeColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
             val modifiedDateColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
 
             while (it.moveToNext()) {
@@ -456,27 +463,37 @@ object MediaStoreUtils {
                 // We need to add blacklisted songs to idMap as they can be referenced by playlist
                 if (skip && !foundPlaylistContent) continue
                 val id = it.getLongOrNull(idColumn)!!
-                val title = it.getStringOrNull(titleColumn)!!
-                val artist = it.getStringOrNull(artistColumn)
-                    .let { v -> if (v == "<unknown>") null else v }
-                val album = it.getStringOrNull(albumColumn)
-                val albumArtist = it.getStringOrNull(albumArtistColumn)
-                val year = it.getIntOrNull(yearColumn).let { v -> if (v == 0) null else v }
+                val mimeType = it.getStringOrNull(mimeTypeColumn)
+                val modifiedDate = it.getLongOrNull(modifiedDateColumn)
+                val tags = if (pathFile.extension.equals("flac", true) || mimeType == "audio/flac") {
+                    cache.read(pathFile, it.getLong(generationColumn), modifiedDate ?: 0L, it.getLong(sizeColumn))
+                } else FlacTags.EMPTY
+                val title = tags["TITLE"] ?: it.getStringOrNull(titleColumn) ?: pathFile.nameWithoutExtension
+                val storeArtist = it.getStringOrNull(artistColumn)?.takeUnless { name -> name == "<unknown>" }
+                val artists = tags.values("ARTIST").ifEmpty { listOfNotNull(storeArtist) }
+                val artist = artists.takeIf { names -> names.isNotEmpty() }?.joinToString(", ")
+                val album = tags["ALBUM"] ?: it.getStringOrNull(albumColumn)
+                val albumArtists = tags.values("ALBUMARTIST").ifEmpty { tags.values("ALBUM ARTIST") }
+                val albumArtist = albumArtists.takeIf { names -> names.isNotEmpty() }?.joinToString(", ")
+                    ?: it.getStringOrNull(albumArtistColumn)
+                val year = (tags["DATE"] ?: tags["YEAR"])?.take(4)?.toIntOrNull()?.takeIf { y -> y > 0 }
+                    ?: it.getIntOrNull(yearColumn)?.takeIf { y -> y > 0 }
                 val albumId = it.getLongOrNull(albumIdColumn)
                 val artistId = it.getLongOrNull(artistIdColumn)
-                val mimeType = it.getStringOrNull(mimeTypeColumn)
                 var discNumber = discNumberColumn?.let { col -> it.getIntOrNull(col) }
                 var trackNumber = it.getIntOrNull(trackNumberColumn)
                 val cdTrackNumber = cdTrackNumberColumn?.let { col -> it.getStringOrNull(col) }
                 val compilation = compilationColumn?.let { col -> it.getStringOrNull(col) }
                 val dateTaken = dateTakenColumn?.let { col -> it.getStringOrNull(col) }
-                val composer = composerColumn?.let { col -> it.getStringOrNull(col) }
-                val writer = writerColumn?.let { col -> it.getStringOrNull(col) }
+                val composer = tags.values("COMPOSER").takeIf { names -> names.isNotEmpty() }?.joinToString(", ")
+                    ?: composerColumn?.let { col -> it.getStringOrNull(col) }
+                val writer = tags["WRITER"] ?: writerColumn?.let { col -> it.getStringOrNull(col) }
                 val author = authorColumn?.let { col -> it.getStringOrNull(col) }
-                val genre = genreColumn?.let { col -> it.getStringOrNull(col) }
+                val storeGenre = genreColumn?.let { col -> it.getStringOrNull(col) }
+                val genres = tags.values("GENRE").ifEmpty { listOfNotNull(storeGenre) }
+                val genre = genres.takeIf { names -> names.isNotEmpty() }?.joinToString(", ")
                 val genreId = genreIdColumn?.let { col -> it.getLongOrNull(col) }
                 val addDate = it.getLongOrNull(addDateColumn)
-                val modifiedDate = it.getLongOrNull(modifiedDateColumn)
                 val dateTakenParsed = if (hasImprovedMediaStore()) {
                     // the column exists since R, so we can always use these APIs
                     dateTaken?.toLongOrNull()?.let { it1 -> Instant.ofEpochMilli(it1) }
@@ -505,6 +522,9 @@ object MediaStoreUtils {
                     trackNumber %= 1000
                 }
 
+                trackNumber = tags.number("TRACKNUMBER") ?: trackNumber
+                discNumber = tags.number("DISCNUMBER") ?: discNumber
+
                 // Build our mediaItem.
                 val song = MediaItem
                     .Builder()
@@ -532,6 +552,8 @@ object MediaStoreUtils {
                             .setRecordingYear(dateTakenYear)
                             .setReleaseYear(year)
                             .setExtras(Bundle().apply {
+                                if (artists.size > 1) putStringArray("Artists", artists.toTypedArray())
+                                if (genres.size > 1) putStringArray("Genres", genres.toTypedArray())
                                 if (artistId != null) {
                                     putLong("ArtistId", artistId)
                                 }
@@ -564,15 +586,19 @@ object MediaStoreUtils {
                 if (addDate != null) {
                     recentlyAddedMap.add(Pair(addDate, song))
                 }
-                artistMap.getOrPut(artistId) {
-                    Artist(artistId, artist, mutableListOf(), mutableListOf())
-                }.songList.add(song)
-                artistCacheMap.putIfAbsentSupport(artist, artistId)
+                for (name in artists.ifEmpty { listOf(null) }) {
+                    val key = name?.lowercase()
+                    val group = artistMap.getOrPut(key) {
+                        Artist(artistId.takeIf { name == storeArtist }, name, mutableListOf(), mutableListOf())
+                    }
+                    group.songList.add(song)
+                    artistCacheMap.putIfAbsentSupport(name, group.id)
+                }
                 albumMap.getOrPut(albumId) {
                     // in haveImgPerm case, cover uri is created later using coverCache
                     val cover = if (haveImgPerm || albumId == null) null else
                         ContentUris.withAppendedId(coverUri, albumId)
-                    val artistStr = albumArtist ?: artist
+                    val artistStr = albumArtist ?: artists.firstOrNull()
                     val likelyArtist = albumIdToArtistMap?.get(albumId)
                         ?.run { if (second == artistStr) this else null }
                     AlbumImpl(
@@ -583,23 +609,21 @@ object MediaStoreUtils {
                         year,
                         cover,
                         mutableListOf()
-                    ).also { alb ->
-                        albumArtistMap.getOrPut(artistStr) {
-                            Pair(
-                                mutableListOf(),
-                                mutableListOf()
-                            )
-                        }
-                            .first.add(alb)
-                    }
+                    )
                 }.also { alb ->
-                    albumArtistMap.getOrPut(alb.artist) {
-                        Pair(mutableListOf(), mutableListOf())
-                    }.second.add(song)
+                    for (name in albumArtists.ifEmpty { listOf(alb.artist) }) {
+                        val (albums, tracks) = albumArtistMap.getOrPut(name) {
+                            Pair(mutableListOf(), mutableListOf())
+                        }
+                        if (alb !in albums) albums.add(alb)
+                        tracks.add(song)
+                    }
                 }.songList.add(song)
-                genreMap.getOrPut(genre) { Genre(genreId, genre, mutableListOf()) }.songList.add(
-                    song
-                )
+                for (name in genres.ifEmpty { listOf(null) }) {
+                    genreMap.getOrPut(name?.lowercase()) {
+                        Genre(genreId.takeIf { name == storeGenre }, name, mutableListOf())
+                    }.songList.add(song)
+                }
                 dateMap.getOrPut(year) {
                     Date(
                         year?.toLong() ?: 0,
@@ -623,7 +647,6 @@ object MediaStoreUtils {
             if (it.artistId == null) {
                 it.artistId = artistCacheMap[it.artist]
             }
-            artistMap[it.artistId]?.albumList?.add(it)
             // coverCache == null if !haveImgPerm
             coverCache?.get(it.id)?.let { p ->
                 // if this is false, folder contains >1 albums
@@ -665,6 +688,7 @@ object MediaStoreUtils {
         }.toMutableList<Album>()
         val artistList = artistMap.values.toMutableList()
         val albumArtistList = albumArtistMap.entries.map { (artist, albumsAndSongs) ->
+            artistMap[artist?.lowercase()]?.albumList?.addAll(albumsAndSongs.first)
             Artist(artistCacheMap[artist], artist, albumsAndSongs.second, albumsAndSongs.first)
         }.toMutableList()
         val genreList = genreMap.values.toMutableList()

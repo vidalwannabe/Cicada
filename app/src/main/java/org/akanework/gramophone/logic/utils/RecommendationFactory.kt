@@ -41,7 +41,7 @@ class RecommendationFactory(
     inner class GenreFetcher: RecommendFetcher {
         override fun getRecommendation(): Pair<Int, List<Long>> {
             val genreList = libraryViewModel.genreItemList.value ?: return Pair(0, emptyList())
-            val index = genreList.indices.random()
+            val index = genreList.indices.filter { genreList[it].title != null && genreList[it].songList.size >= 4 }.random()
             val genre = genreList[index]
             val genreIndexList = genre.songList.shuffled().take(4).map { it.mediaId.toLong() }
             return Pair(index, genreIndexList)
@@ -51,7 +51,7 @@ class RecommendationFactory(
     inner class ArtistFetcher: RecommendFetcher {
         override fun getRecommendation(): Pair<Int, List<Long>> {
             val artistList = libraryViewModel.artistItemList.value ?: return Pair(0, emptyList())
-            val index = artistList.indices.random()
+            val index = artistList.indices.filter { artistList[it].title != null && artistList[it].songList.size >= 4 }.random()
             val artist = artistList[index]
             val artistIndexList = artist.songList.shuffled().take(4).map { it.mediaId.toLong() }
             return Pair(index, artistIndexList)
@@ -67,7 +67,7 @@ class RecommendationFactory(
         private val libraryViewModel: LibraryViewModel
     ): TitleFetcher {
         override fun getTitle(): String =
-            libraryViewModel.genreItemList.value!![recommendList.recommendationObjectId].title!!
+            libraryViewModel.genreItemList.value?.getOrNull(recommendList.recommendationObjectId)?.title.orEmpty()
     }
 
     class ArtistTitleFetcher(
@@ -75,7 +75,7 @@ class RecommendationFactory(
         private val libraryViewModel: LibraryViewModel
     ): TitleFetcher {
         override fun getTitle(): String =
-            libraryViewModel.artistItemList.value!![recommendList.recommendationObjectId].title!!
+            libraryViewModel.artistItemList.value?.getOrNull(recommendList.recommendationObjectId)?.title.orEmpty()
     }
 
     data class RawRecommendList (
@@ -128,13 +128,15 @@ class RecommendationFactory(
         val savedDate = sharedPreferences.getString("date", null)
         if (getCurrentDateString() == savedDate) {
             val recommendationList = sharedPreferences.getString("recommendation", null)?.split(",")?.map { it.toLong() } ?: emptyList()
-            return reInstanceRecommendList(
+            val saved = reInstanceRecommendList(
                 RawRecommendList(
                     RecommendationType.valueOf(sharedPreferences.getString("type", "NONE")!!),
                     sharedPreferences.getInt("id", 0),
                     recommendationList
                 )
             )
+            // Re-indexing multi-value tags can change the saved group position.
+            if (saved.recommendationList.size == 4) return saved
         }
 
         val genreTypeAvailable = isGenreTypeAvailable()
