@@ -71,21 +71,24 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withContext
 import org.akanework.gramophone.BuildConfig
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.utils.CircularShuffleOrder
 import org.akanework.gramophone.logic.utils.LastPlayedManager
 import org.akanework.gramophone.logic.utils.LrcUtils.extractAndParseLyrics
-import org.akanework.gramophone.logic.utils.LrcUtils.loadAndParseLyricsFile
+import org.akanework.gramophone.logic.utils.LocalLyrics
 import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.logic.utils.exoplayer.EndedWorkaroundPlayer
 import org.akanework.gramophone.logic.utils.exoplayer.GramophoneMediaSourceFactory
 import org.akanework.gramophone.logic.utils.exoplayer.GramophoneRenderFactory
 import org.akanework.gramophone.ui.MainActivity
+import java.io.File
 import kotlin.random.Random
 
 
@@ -127,7 +130,14 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     private lateinit var handler: Handler
     private lateinit var nm: NotificationManagerCompat
     private lateinit var lastPlayedManager: LastPlayedManager
-    private val lyricsLock = Semaphore(1)
+    private val lyricsScope = MainScope()
+    private var lyricsJob: Job? = null
+    private var lyricsMediaId: String? = null
+    private val lyricsPreferences = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == LocalLyrics.FOLDER || key == "trim_lyrics") {
+            loadLyrics(controller?.currentMediaItem)
+        }
+    }
     private lateinit var prefs: SharedPreferences
 
     private fun getRepeatCommand() =
@@ -362,6 +372,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         }
         onShuffleModeEnabledChanged(controller!!.shuffleModeEnabled) // refresh custom commands
         controller!!.addListener(this)
+        prefs.registerOnSharedPreferenceChangeListener(lyricsPreferences)
         registerReceiver(
             headSetReceiver,
             IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
@@ -371,6 +382,8 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     // When destroying, we should release server side player
     // alongside with the mediaSession.
     override fun onDestroy() {
+        prefs.unregisterOnSharedPreferenceChangeListener(lyricsPreferences)
+        lyricsScope.cancel()
         instanceForWidgetAndLyricsOnly = null
         // Important: this must happen before sending stop() as that changes state ENDED -> IDLE
         lastPlayedManager.save()
@@ -459,6 +472,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
 
             SERVICE_GET_LYRICS -> {
                 SessionResult(SessionResult.RESULT_SUCCESS).also {
+                    it.extras.putString("lyricsMediaId", lyricsMediaId)
                     it.extras.putParcelableArray("lyrics", lyrics?.toTypedArray())
                 }
             }
@@ -510,43 +524,56 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         return settable
     }
 
-    override fun onTracksChanged(tracks: Tracks) {
-        val mediaItem = controller!!.currentMediaItem
-        lyricsLock.runInBg {
-            val trim = prefs.getBoolean("trim_lyrics", false)
-            var lrc = loadAndParseLyricsFile(mediaItem?.getFile(), trim)
-            if (lrc == null) {
-                loop@ for (i in tracks.groups) {
-                    for (j in 0 until i.length) {
-                        if (!i.isTrackSelected(j)) continue
-                        // note: wav files can have null metadata
-                        val trackMetadata = i.getTrackFormat(j).metadata ?: continue
-                        lrc = extractAndParseLyrics(trackMetadata, trim) ?: continue
-                        // add empty element at the beginning
-                        lrc.add(0, MediaStoreUtils.Lyric())
-                        break@loop
+    private fun embeddedLyrics(tracks: Tracks, trim: Boolean): MutableList<MediaStoreUtils.Lyric>? {
+        for (group in tracks.groups) {
+            for (index in 0 until group.length) {
+                if (!group.isTrackSelected(index)) continue
+                val metadata = group.getTrackFormat(index).metadata ?: continue
+                extractAndParseLyrics(metadata, trim)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun loadLyrics(item: MediaItem?, checkFiles: Boolean = true) {
+        lyricsJob?.cancel()
+        lyrics = null
+        lyricsMediaId = item?.mediaId
+        if (item == null) return
+        val trim = prefs.getBoolean("trim_lyrics", false)
+        val folder = prefs.getString(LocalLyrics.FOLDER, null)
+        val playing = mediaSession?.player?.currentMediaItem
+        val uri = playing?.takeIf { it.mediaId == item.mediaId }?.localConfiguration?.uri
+            ?: item.localConfiguration?.uri
+        lyricsJob = lyricsScope.launch {
+            val local = if (checkFiles && uri?.scheme == "file") {
+                withContext(Dispatchers.IO) {
+                    uri.path?.let { path ->
+                        LocalLyrics.load(this@GramophonePlaybackService, File(path), folder, trim)
                     }
                 }
-            } else {
-                // add empty element at the beginning
-                lrc.add(0, MediaStoreUtils.Lyric())
-            }
-            CoroutineScope(Dispatchers.Main).launch {
-                // Parsing may finish after the user has skipped to another track.
-                if (controller?.currentMediaItem?.mediaId != mediaItem?.mediaId) return@launch
-                mediaSession?.let {
-                    lyrics = lrc
-                    it.broadcastCustomCommand(
-                        SessionCommand(SERVICE_GET_LYRICS, Bundle.EMPTY),
-                        Bundle.EMPTY
-                    )
-                }
-            }.join()
+            } else null
+            // Track metadata may become available while the file is being read.
+            val tracks = controller?.currentTracks ?: return@launch
+            val result = local ?: withContext(Dispatchers.Default) { embeddedLyrics(tracks, trim) }
+            if (controller?.currentMediaItem?.mediaId != item.mediaId) return@launch
+            result?.add(0, MediaStoreUtils.Lyric())
+            lyrics = result
+            mediaSession?.broadcastCustomCommand(
+                SessionCommand(SERVICE_GET_LYRICS, Bundle.EMPTY), Bundle.EMPTY
+            )
+        }
+    }
+
+    override fun onTracksChanged(tracks: Tracks) {
+        if (lyrics == null && lyricsJob?.isActive != true && tracks.groups.isNotEmpty()) {
+            val item = controller?.currentMediaItem
+            loadLyrics(item, checkFiles = lyricsMediaId != item?.mediaId)
         }
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        lyrics = null
+        loadLyrics(mediaItem)
         lastPlayedManager.save()
     }
 

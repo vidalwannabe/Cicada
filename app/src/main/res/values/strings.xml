@@ -69,6 +69,9 @@
     <string name="settings_version">Version</string>
     <string name="dialog_title">Title</string>
     <string name="dialog_artist">Artist</string>
+    <string name="local_lyrics_folder">Lyrics folder</string>
+    <string name="local_lyrics_folder_summary">If lyrics are missing, allow access to the folder containing your music and TTML or LRC files.</string>
+    <string name="local_lyrics_folder_only">Choose a local music folder and allow read access.</string>
     <string name="settings_category_behavior">Behavior</string>
     <string name="settings_mediastore_filter">Song minimum length (seconds)</string>
     <string name="settings_repository">Repository</string>

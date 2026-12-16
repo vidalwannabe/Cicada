@@ -11,9 +11,7 @@ import androidx.media3.extractor.metadata.id3.BinaryFrame
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import kotlinx.parcelize.Parcelize
-import java.io.File
 import java.nio.charset.Charset
-import kotlin.math.pow
 
 object LrcUtils {
 
@@ -53,36 +51,9 @@ object LrcUtils {
                     null
                 }
             }
-            return lyrics ?: continue
+            if (!lyrics.isNullOrEmpty()) return lyrics
         }
         return null
-    }
-
-    @OptIn(UnstableApi::class)
-    fun loadAndParseLyricsFile(
-        musicFile: File?,
-        trim: Boolean
-    ): MutableList<MediaStoreUtils.Lyric>? {
-        val lrcFile = musicFile?.let { File(it.parentFile, it.nameWithoutExtension + ".lrc") }
-        return loadLrcFile(lrcFile)?.let {
-            try {
-                parseLrcString(it, trim)
-            } catch (e: Exception) {
-                Log.e(TAG, Log.getStackTraceString(e))
-                null
-            }
-        }
-    }
-
-    private fun loadLrcFile(lrcFile: File?): String? {
-        return try {
-            if (lrcFile?.exists() == true)
-                lrcFile.readBytes().toString(Charset.defaultCharset())
-            else null
-        } catch (e: Exception) {
-            Log.e(TAG, e.message ?: Log.getStackTraceString(e))
-            null
-        }
     }
 
     /*
@@ -239,18 +210,20 @@ object LrcUtils {
 
         // Sort and mark as translations all found duplicated timestamps (usually one)
         list.sortBy { it.startTimestamp }
-        var previousTs = -1L
-        var translationItems = intArrayOf()
-        list.forEach {
-            // Merge lyric and translation
-            if (it.startTimestamp == previousTs && it.label != Label.Background) {
-                list[list.indexOf(it) - 1].translationContent = it.content
-                translationItems += list.indexOf(it)
+        var previous: MediaStoreUtils.Lyric? = null
+        val iterator = list.listIterator()
+        while (iterator.hasNext()) {
+            val line = iterator.next()
+            val prior = previous
+            if (prior != null && line.startTimestamp == prior.startTimestamp &&
+                line.label != Label.Background && prior.label != Label.Background
+            ) {
+                if (line.content != prior.content) prior.translationContent = line.content
+                iterator.remove()
+            } else {
+                previous = line
             }
-            previousTs = it.startTimestamp!!
         }
-        // Remove translation items
-        translationItems.reversed().forEach { list.removeAt(it) }
 
         // Add end timestamp to each item
         list.forEachIndexed { index, it ->
@@ -273,7 +246,7 @@ object LrcUtils {
                 it.absolutePosition = absolutePosition
                 absolutePosition++
             } else {
-                it.absolutePosition = list[index - 1].absolutePosition
+                it.absolutePosition = list.getOrNull(index - 1)?.absolutePosition ?: 0
             }
         }
         if (list.isEmpty() && lrcContent.isNotEmpty()) {
@@ -313,19 +286,9 @@ object LrcUtils {
     }
 
     private fun parseTime(timeString: String): Long {
-        val timeRegex = "(\\d{2}):(\\d{2})[.:](\\d+)".toRegex()
-        val matchResult = timeRegex.find(timeString)
-
-        val minutes = matchResult?.groupValues?.get(1)?.toLongOrNull() ?: 0
-        val seconds = matchResult?.groupValues?.get(2)?.toLongOrNull() ?: 0
-        val millisecondsString = matchResult?.groupValues?.get(3)
-        // if one specifies micro/pico/nano/whatever seconds for some insane reason,
-        // scrap the extra information
-        val milliseconds = (millisecondsString?.substring(
-            0, millisecondsString.length.coerceAtMost(3)
-        )?.toLongOrNull() ?: 0) * 10f.pow(3 - (millisecondsString?.length ?: 0)).toLong()
-
-        return minutes * 60000 + seconds * 1000 + milliseconds
+        val parts = timeString.split(':', '.')
+        val fraction = parts.getOrNull(2).orEmpty().take(3).padEnd(3, '0')
+        return parts[0].toLong() * 60000 + parts[1].toLong() * 1000 + fraction.toLong()
     }
 }
 

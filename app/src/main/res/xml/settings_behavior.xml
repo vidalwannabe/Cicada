@@ -53,6 +53,13 @@
             android:widgetLayout="@layout/preference_switch_widget"
             app:iconSpaceReserved="false" />
 
+        <Preference
+            android:key="lyrics_folder"
+            android:layout="@layout/preference_basic"
+            android:summary="@string/local_lyrics_folder_summary"
+            android:title="@string/local_lyrics_folder"
+            app:iconSpaceReserved="false" />
+
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="trim_lyrics"

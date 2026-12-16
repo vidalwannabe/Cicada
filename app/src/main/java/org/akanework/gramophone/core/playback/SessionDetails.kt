@@ -68,7 +68,7 @@ internal class SessionDetails(
         lyrics?.cancel()
         val track = active?.currentMediaItem?.mediaId
         lyrics = query(SERVICE_GET_LYRICS) {
-            if (active?.currentMediaItem?.mediaId == track) {
+            if (active?.currentMediaItem?.mediaId == track && it.getString("lyricsMediaId") == track) {
                 val lines = BundleCompat.getParcelableArray(it, "lyrics", Lyric::class.java)
                 showLyrics(lines?.filterIsInstance<Lyric>().orEmpty())
             }

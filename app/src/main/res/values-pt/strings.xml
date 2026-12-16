@@ -92,6 +92,9 @@
     <string name="album_artist">Álbum do artista</string>
     <string name="dialog_title">Título</string>
     <string name="dialog_artist">Artista</string>
+    <string name="local_lyrics_folder">Pasta de letras</string>
+    <string name="local_lyrics_folder_summary">Se as letras não aparecerem, autorize a pasta que contém as músicas e os arquivos TTML ou LRC.</string>
+    <string name="local_lyrics_folder_only">Escolha uma pasta de música no armazenamento local e permita a leitura.</string>
     <string name="settings_category_behavior">Comportamento</string>
     <string name="settings_mediastore_filter">Filtro de armazenamento de mídia</string>
     <string name="settings_repository">Repositório</string>

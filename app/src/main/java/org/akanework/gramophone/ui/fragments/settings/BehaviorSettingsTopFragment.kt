@@ -20,13 +20,17 @@ package org.akanework.gramophone.ui.fragments.settings
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.hasScopedStorageWithMediaTypes
+import org.akanework.gramophone.logic.utils.LocalLyrics
 import org.akanework.gramophone.ui.fragments.BasePreferenceFragment
 import org.akanework.gramophone.ui.fragments.BaseSettingFragment
 
@@ -35,6 +39,35 @@ class BehaviorSettingsFragment : BaseSettingFragment(R.string.settings_category_
     { BehaviorSettingsTopFragment() })
 
 class BehaviorSettingsTopFragment : BasePreferenceFragment() {
+    private val chooseLyricsFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val context = requireContext()
+        val resolver = context.contentResolver
+        val prefs = preferenceScreen.sharedPreferences ?: return@registerForActivityResult
+        val previous = prefs.getString(LocalLyrics.FOLDER, null)
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        if (uri.authority != LocalLyrics.STORAGE_PROVIDER) {
+            Toast.makeText(context, R.string.local_lyrics_folder_only, Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        try {
+            resolver.takePersistableUriPermission(uri, read)
+        } catch (_: SecurityException) {
+            Toast.makeText(context, R.string.local_lyrics_folder_only, Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        prefs.edit { putString(LocalLyrics.FOLDER, uri.toString()) }
+        if (previous != null && previous != uri.toString()) {
+            runCatching { resolver.releasePersistableUriPermission(previous.toUri(), read) }
+        }
+        showLyricsFolder()
+    }
+
+    private fun showLyricsFolder() {
+        val folder = preferenceScreen.sharedPreferences?.getString(LocalLyrics.FOLDER, null) ?: return
+        findPreference<Preference>(LocalLyrics.FOLDER)?.summary = DocumentsContract.getTreeDocumentId(folder.toUri())
+    }
+
     override fun onResume() {
         super.onResume()
         if (hasScopedStorageWithMediaTypes()) {
@@ -49,6 +82,11 @@ class BehaviorSettingsTopFragment : BasePreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.settings_behavior, rootKey)
+        showLyricsFolder()
+        findPreference<Preference>(LocalLyrics.FOLDER)?.setOnPreferenceClickListener {
+            chooseLyricsFolder.launch(null)
+            true
+        }
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
