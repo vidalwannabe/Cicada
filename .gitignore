@@ -9,3 +9,7 @@
 .cxx
 local.properties
 package.properties
+
+# Assinatura local do release (build.sh)
+keystore.properties
+*.jks
