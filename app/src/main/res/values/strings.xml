@@ -244,4 +244,5 @@
     <string name="lib4_desc" translatable="false">https://github.com/zhanghai/AndroidFastScroll</string>
     <string name="blur_lyrics">Blur lyrics</string>
     <string name="blur_lyrics_summary">Enable blur with lyrics (May impact performance)</string>
+    <string name="flac_format">%1$d Hz · %2$d bit · Channels %3$d · Pictures %4$d</string>
 </resources>

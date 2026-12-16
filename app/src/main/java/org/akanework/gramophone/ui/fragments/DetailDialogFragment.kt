@@ -6,7 +6,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.text.bold
+import androidx.core.text.buildSpannedString
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import coil3.load
 import coil3.request.crossfade
 import coil3.request.error
@@ -17,6 +23,7 @@ import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.enableEdgeToEdgePaddingListener
 import org.akanework.gramophone.logic.getFile
 import org.akanework.gramophone.logic.utils.CalculationUtils.convertDurationToTimeStamp
+import org.akanework.gramophone.logic.utils.FlacReader
 import org.akanework.gramophone.ui.LibraryViewModel
 
 class DetailDialogFragment : BaseFragment(true) {
@@ -73,6 +80,25 @@ class DetailDialogFragment : BaseFragment(true) {
         mimeTypeTextView.text = mediaItem.localConfiguration?.mimeType ?: "(null)"
         pathTextView.text = mediaItem.getFile()?.path
             ?: mediaItem.requestMetadata.mediaUri?.toString() ?: "(null)"
+        val file = mediaItem.getFile()
+        if (file != null && (file.extension.equals("flac", true) || mediaItem.localConfiguration?.mimeType == "audio/flac")) {
+            val fields = rootView.findViewById<TextView>(R.id.flac_fields)
+            viewLifecycleOwner.lifecycleScope.launch {
+                val info = withContext(Dispatchers.IO) { FlacReader.read(file) } ?: return@launch
+                fields.text = buildSpannedString {
+                    bold { append("FLAC") }
+                    append("\n")
+                    append(getString(R.string.flac_format, info.sampleRate, info.bitsPerSample, info.channels, info.pictures))
+                    for ((name, value) in info.tags.fields) {
+                        append("\n\n")
+                        bold { append(name) }
+                        append("\n")
+                        append(value)
+                    }
+                }
+                fields.visibility = View.VISIBLE
+            }
+        }
         return rootView
     }
 }

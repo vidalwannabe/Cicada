@@ -168,4 +168,5 @@
     <string name="delete">Apagar</string>
     <string name="delete_in_progress">Outra música já está sendo deletada</string>
     <string name="crash_clipboard">Log do crash copiado para a área de transferência</string>
+    <string name="flac_format">%1$d Hz · %2$d bits · Canais %3$d · Imagens %4$d</string>
 </resources>

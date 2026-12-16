@@ -151,4 +151,5 @@
     <string name="settings_blacklist">Ignorar</string>
     <string name="settings_blacklist_folder_summary">Filtre músicas de determinadas pastas (requer nova busca)</string>
     <string name="settings_blacklist_folder">Pastas ignoradas</string>
+    <string name="flac_format">%1$d Hz · %2$d bits · Canais %3$d · Imagens %4$d</string>
 </resources>

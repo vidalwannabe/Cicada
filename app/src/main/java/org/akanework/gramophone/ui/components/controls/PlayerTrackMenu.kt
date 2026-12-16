@@ -3,6 +3,7 @@ package org.akanework.gramophone.ui.components.controls
 import android.view.View
 import androidx.appcompat.widget.PopupMenu
 import androidx.media3.common.MediaItem
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.ui.MainActivity
@@ -26,17 +27,22 @@ internal fun MainActivity.configureTrackMenu(
 ) {
     val library = libraryViewModel
     val mediaId = track.mediaId
-    val genre = track.mediaMetadata.genre?.takeIf { it.isNotBlank() }
+    val metadata = library.mediaItemList.value?.firstOrNull { it.mediaId == mediaId }?.mediaMetadata
+        ?: track.mediaMetadata
+    val genre = metadata.genre?.takeIf { it.isNotBlank() }
         ?: getString(R.string.unknown_genre)
 
     // A restored Media3 item can differ from the library item with the same ID.
-    fun List<MediaStoreUtils.Item>?.positionOfTrack(): Int =
-        this?.indexOfFirst { group -> group.songList.any { it.mediaId == mediaId } } ?: -1
+    fun List<MediaStoreUtils.Item>?.positionOfTrack(name: String? = null): Int =
+        this?.indexOfFirst { group ->
+            (name == null || group.title.equals(name, ignoreCase = true)) &&
+                group.songList.any { it.mediaId == mediaId }
+        } ?: -1
 
-    fun positionFor(action: Int): Int = when (action) {
+    fun positionFor(action: Int, name: String? = null): Int = when (action) {
         R.id.album -> library.albumItemList.value.positionOfTrack()
-        R.id.artist -> library.artistItemList.value.positionOfTrack()
-        R.id.genres -> library.genreItemList.value.positionOfTrack()
+        R.id.artist -> library.artistItemList.value.positionOfTrack(name)
+        R.id.genres -> library.genreItemList.value.positionOfTrack(name)
         R.id.details -> library.mediaItemList.value?.indexOfFirst { it.mediaId == mediaId } ?: -1
         else -> -1
     }
@@ -48,30 +54,47 @@ internal fun MainActivity.configureTrackMenu(
         popup.menu.findItem(action).isEnabled = positionFor(action) >= 0
     }
 
-    popup.setOnMenuItemClickListener { item ->
-        if (item.itemId == R.id.play_next) {
-            playback.enqueueNext(listOf(track))
-            return@setOnMenuItemClickListener true
-        }
+    fun navigate(action: Int, name: String? = null) {
         val pager = supportFragmentManager.findFragmentById(R.id.container) as? ViewPagerFragment
         val page = pager?.childFragmentManager?.fragments
             ?.filterIsInstance<BaseWrapperFragment>()?.firstOrNull { it.isResumed }
-            ?: return@setOnMenuItemClickListener false
+            ?: return
         // The library may have refreshed while the popup was open.
-        val position = positionFor(item.itemId)
+        val position = positionFor(action, name)
         if (position < 0 || page.childFragmentManager.isStateSaved) {
-            return@setOnMenuItemClickListener false
+            return
         }
-        val destination = when (item.itemId) {
+        val destination = when (action) {
             R.id.artist -> ArtistSubFragment()
             R.id.details -> DetailDialogFragment()
             else -> GeneralSubFragment()
         }
         page.replaceFragment(destination) {
             putInt("Position", position)
-            putInt("Item", item.itemId)
+            putInt("Item", action)
         }
         onNavigate()
+    }
+
+    popup.setOnMenuItemClickListener { item ->
+        val action = item.itemId
+        if (action == R.id.play_next) {
+            playback.enqueueNext(listOf(track))
+            return@setOnMenuItemClickListener true
+        }
+        val choices = when (action) {
+            R.id.artist -> metadata.extras?.getStringArray("Artists")
+            R.id.genres -> metadata.extras?.getStringArray("Genres")
+            else -> null
+        }
+        if (choices != null && choices.size > 1) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(if (action == R.id.artist) R.string.category_artists else R.string.category_genres)
+                .setItems(choices) { _, index -> navigate(action, choices[index]) }
+                .show()
+        } else {
+            navigate(action)
+        }
         true
     }
 }
