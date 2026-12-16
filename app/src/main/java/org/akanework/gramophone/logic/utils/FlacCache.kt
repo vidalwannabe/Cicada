@@ -9,16 +9,12 @@ import java.io.Closeable
 import java.io.File
 
 /** Disposable, private index. Full comments (including lyrics) are read only for details. */
-internal class FlacCache(context: Context, private val cacheOnly: Boolean) : Closeable {
-    var needsIndexing = false
-        private set
-
+internal class FlacCache(context: Context) : Closeable {
     private val indexKeys = setOf(
         "TITLE", "ALBUM", "ALBUMARTIST", "ALBUM ARTIST", "ARTIST", "GENRE", "DATE", "YEAR",
         "COMPOSER", "WRITER", "TRACKNUMBER", "DISCNUMBER"
     )
     private val file = File(context.cacheDir, "flac-index-v1.db")
-    private val hasCache = !cacheOnly || file.exists()
     private var database: SQLiteDatabase? = null
 
     private fun open(): SQLiteDatabase {
@@ -26,15 +22,11 @@ internal class FlacCache(context: Context, private val cacheOnly: Boolean) : Clo
         return SQLiteDatabase.openOrCreateDatabase(file, null).also {
             database = it
             it.execSQL("CREATE TABLE IF NOT EXISTS tags(path TEXT PRIMARY KEY, stamp TEXT, fields TEXT)")
-            if (!cacheOnly) it.beginTransactionNonExclusive()
+            it.beginTransactionNonExclusive()
         }
     }
 
     fun read(audio: File, generation: Long, modified: Long, size: Long): FlacTags {
-        if (!hasCache) {
-            needsIndexing = true
-            return FlacTags.EMPTY
-        }
         val stamp = "$generation:$modified:$size"
         val cached = try {
             open().rawQuery("SELECT fields FROM tags WHERE path=? AND stamp=?", arrayOf(audio.path, stamp)).use {
@@ -50,10 +42,6 @@ internal class FlacCache(context: Context, private val cacheOnly: Boolean) : Clo
             } catch (_: JSONException) {
                 // Replace an unreadable cache entry from the original file below.
             }
-        }
-        if (cacheOnly) {
-            needsIndexing = true
-            return FlacTags.EMPTY
         }
         val info = FlacReader.read(audio) ?: return FlacTags.EMPTY
         val fields = info.tags.comments.filter { it.substringBefore('=').uppercase() in indexKeys }

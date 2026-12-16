@@ -37,8 +37,9 @@ import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.preference.PreferenceManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.getColumnIndexOrNull
@@ -265,6 +266,15 @@ object MediaStoreUtils {
         }
         folder.addSong(mediaItem, albumId)
     }
+
+    /**
+     * [getAllSongs] gets all of your songs from your local disk.
+     *
+     * @param context
+     * @return
+     */
+    private fun getAllSongs(context: Context): LibraryStoreClass =
+        FlacCache(context).use { readLibrary(context, it) }
 
     private fun readLibrary(context: Context, cache: FlacCache): LibraryStoreClass {
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
@@ -720,37 +730,33 @@ object MediaStoreUtils {
         )
     }
 
-    suspend fun updateLibrary(libraryViewModel: LibraryViewModel, context: Context) {
-        // Publish the MediaStore library with any cached tags first. Never hold the
-        // initial screen behind thousands of individual file reads on a cold scan.
-        val coldStart = libraryViewModel.mediaItemList.value == null
-        val needsIndexing = scanAndPublish(libraryViewModel, context, cacheOnly = coldStart)
-        if (needsIndexing) scanAndPublish(libraryViewModel, context, cacheOnly = false)
-    }
-
-    private suspend fun scanAndPublish(
-        library: LibraryViewModel,
+    fun updateLibraryWithInCoroutine(
+        libraryViewModel: LibraryViewModel,
         context: Context,
-        cacheOnly: Boolean
-    ): Boolean {
-        val (result, needsIndexing) = withContext(Dispatchers.IO) {
-            FlacCache(context, cacheOnly).use { cache ->
-                readLibrary(context, cache) to cache.needsIndexing
+        then: (() -> Unit)?
+    ) {
+        val pairObject = getAllSongs(context)
+        CoroutineScope(Dispatchers.Main).launch {
+            libraryViewModel.mediaItemList.value = pairObject.songList
+            libraryViewModel.albumItemList.value = pairObject.albumList
+            libraryViewModel.artistItemList.value = pairObject.artistList
+            libraryViewModel.albumArtistItemList.value = pairObject.albumArtistList
+            libraryViewModel.genreItemList.value = pairObject.genreList
+            libraryViewModel.dateItemList.value = pairObject.dateList
+            libraryViewModel.playlistList.value = pairObject.playlistList
+            libraryViewModel.folderStructure.value = pairObject.folderStructure
+            libraryViewModel.shallowFolderStructure.value = pairObject.shallowFolder
+            libraryViewModel.allFolderSet.value = pairObject.folders
+            if (libraryViewModel.recommendList.value == null) {
+                libraryViewModel.recommendList.value = RecommendationFactory(
+                    context = context,
+                    libraryViewModel = libraryViewModel
+                ).fetchRecommendList()
             }
+            getPrivatePlaylist(libraryViewModel, context)
+            Log.d("TAG", "FINISHED BUILDING!")
+            then?.let { it() }
         }
-        library.mediaItemList.value = result.songList
-        library.albumItemList.value = result.albumList
-        library.artistItemList.value = result.artistList
-        library.albumArtistItemList.value = result.albumArtistList
-        library.genreItemList.value = result.genreList
-        library.dateItemList.value = result.dateList
-        library.playlistList.value = result.playlistList
-        library.folderStructure.value = result.folderStructure
-        library.shallowFolderStructure.value = result.shallowFolder
-        library.allFolderSet.value = result.folders
-        library.recommendList.value = RecommendationFactory(context, library).fetchRecommendList()
-        getPrivatePlaylist(library, context)
-        return needsIndexing
     }
 
     private fun dummyMediaItem(id: Long, title: String): MediaItem {

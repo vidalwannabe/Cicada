@@ -565,7 +565,6 @@ fun MaterialToolbar.applyGeneralMenuItem(
                 val activity = fragment.requireActivity() as MainActivity
                 val playerLayout = activity.playerBottomSheet
                 activity.updateLibrary {
-                    if (fragment.view == null) return@updateLibrary
                     val snackBar =
                         Snackbar.make(
                             fragment.requireView(),
