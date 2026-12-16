@@ -18,13 +18,13 @@
 package org.akanework.gramophone.ui.fragments
 
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.activityViewModels
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.appbar.MaterialToolbar
@@ -35,6 +35,8 @@ import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.ui.LibraryViewModel
 import org.akanework.gramophone.ui.adapters.SongAdapter
 import org.akanework.gramophone.ui.adapters.Sorter
+import org.akanework.gramophone.ui.adapters.genreSections
+import kotlin.random.Random
 
 /**
  * GeneralSubFragment:
@@ -47,6 +49,12 @@ import org.akanework.gramophone.ui.adapters.Sorter
 @androidx.annotation.OptIn(UnstableApi::class)
 class GeneralSubFragment : BaseFragment(true) {
     private val libraryViewModel: LibraryViewModel by activityViewModels()
+    private var shuffleSeed = Random.nextLong()
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong("genreShuffleSeed", shuffleSeed)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -73,6 +81,10 @@ class GeneralSubFragment : BaseFragment(true) {
         val bundle = requireArguments()
         val itemType = bundle.getInt("Item")
         val position = bundle.getInt("Position")
+
+        topAppBar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
+        recyclerView.enableEdgeToEdgePaddingListener()
+        recyclerView.setAppBar(appBarLayout)
 
         val title: String?
 
@@ -115,10 +127,16 @@ class GeneralSubFragment : BaseFragment(true) {
             } TODO */
 
             R.id.genres -> {
-                // Genres
-                val item = libraryViewModel.genreItemList.value!![position]
-                title = item.title ?: requireContext().getString(R.string.unknown_genre)
-                itemList = item.songList
+                val genre = libraryViewModel.genreItemList.value?.getOrNull(position)
+                if (genre == null) {
+                    parentFragmentManager.popBackStack()
+                    return null
+                }
+                collapsingToolbarLayout.title = genre.title ?: getString(R.string.unknown_genre)
+                shuffleSeed = savedInstanceState?.getLong("genreShuffleSeed", shuffleSeed) ?: shuffleSeed
+                recyclerView.layoutManager = LinearLayoutManager(requireContext())
+                recyclerView.adapter = genreSections(libraryViewModel, genre.songList, shuffleSeed)
+                return rootView
             }
 
             R.id.dates -> {
@@ -163,18 +181,16 @@ class GeneralSubFragment : BaseFragment(true) {
                 isSubFragment = true
             )
 
-        recyclerView.enableEdgeToEdgePaddingListener()
-        recyclerView.setAppBar(appBarLayout)
         recyclerView.adapter = songAdapter.concatAdapter
 
         // Build FastScroller.
         recyclerView.fastScroll(songAdapter, songAdapter.itemHeightHelper)
 
-        topAppBar.setNavigationOnClickListener {
-            Log.d("TAG", "ok${requireParentFragment().childFragmentManager.fragments.size}")
-            (requireParentFragment() as BaseWrapperFragment).childFragmentManager.popBackStack()
-        }
-
         return rootView
+    }
+
+    override fun onDestroyView() {
+        view?.findViewById<MyRecyclerView>(R.id.recyclerview)?.adapter = null
+        super.onDestroyView()
     }
 }
