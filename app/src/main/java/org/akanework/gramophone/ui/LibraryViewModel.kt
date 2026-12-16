@@ -38,6 +38,23 @@ import org.akanework.gramophone.logic.utils.RecommendationFactory
  * @author AkaneTan, nift4
  */
 class LibraryViewModel : ViewModel() {
+    val indexing = MutableLiveData<Int?>()
+
+    fun indexInitially(context: Context) {
+        if (indexing.value != null || mediaItemList.value != null) return
+        val app = context.applicationContext
+        indexing.value = 0
+        viewModelScope.launch {
+            try {
+                MediaStoreUtils.updateLibraryWithInCoroutine(this@LibraryViewModel, app) {
+                    indexing.postValue(it)
+                }
+            } finally {
+                indexing.postValue(null)
+            }
+        }
+    }
+
     val mediaItemList: MutableLiveData<List<MediaItem>> = MutableLiveData()
     val albumItemList: MutableLiveData<List<MediaStoreUtils.Album>> = MutableLiveData()
     val albumArtistItemList: MutableLiveData<List<MediaStoreUtils.Artist>> = MutableLiveData()

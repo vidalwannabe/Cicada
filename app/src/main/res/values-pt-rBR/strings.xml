@@ -169,4 +169,7 @@
     <string name="delete_in_progress">Outra música já está sendo deletada</string>
     <string name="crash_clipboard">Log do crash copiado para a área de transferência</string>
     <string name="flac_format">%1$d Hz · %2$d bits · Canais %3$d · Imagens %4$d</string>
+    <string name="indexing_library">Indexando biblioteca…</string>
+    <string name="indexing_percent">Indexando biblioteca · %1$d%%</string>
+    <string name="indexing_finishing">Finalizando a biblioteca…</string>
 </resources>

@@ -37,9 +37,8 @@ import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.preference.PreferenceManager
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.getColumnIndexOrNull
@@ -267,16 +266,7 @@ object MediaStoreUtils {
         folder.addSong(mediaItem, albumId)
     }
 
-    /**
-     * [getAllSongs] gets all of your songs from your local disk.
-     *
-     * @param context
-     * @return
-     */
-    private fun getAllSongs(context: Context): LibraryStoreClass =
-        FlacCache(context).use { readLibrary(context, it) }
-
-    private fun readLibrary(context: Context, cache: FlacCache): LibraryStoreClass {
+    private fun readLibrary(context: Context, cache: FlacCache, progress: (Int) -> Unit): LibraryStoreClass {
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
                 listOf(
                     "audio/x-wav",
@@ -451,7 +441,14 @@ object MediaStoreUtils {
             val sizeColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
             val modifiedDateColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
 
+            var lastPercent = -1
+            val count = it.count.coerceAtLeast(1)
             while (it.moveToNext()) {
+                val percent = (it.position * 100L / count).toInt()
+                if (percent != lastPercent) {
+                    progress(percent)
+                    lastPercent = percent
+                }
                 val path = it.getStringOrNull(pathColumn) ?: continue
                 val duration = it.getLongOrNull(durationColumn)
                 val pathFile = File(path)
@@ -730,13 +727,16 @@ object MediaStoreUtils {
         )
     }
 
-    fun updateLibraryWithInCoroutine(
+    suspend fun updateLibraryWithInCoroutine(
         libraryViewModel: LibraryViewModel,
         context: Context,
-        then: (() -> Unit)?
+        progress: (Int) -> Unit
     ) {
-        val pairObject = getAllSongs(context)
-        CoroutineScope(Dispatchers.Main).launch {
+        val pairObject = withContext(Dispatchers.IO) {
+            FlacCache(context).use { readLibrary(context, it, progress) }
+        }
+        progress(100)
+        withContext(Dispatchers.Main) {
             libraryViewModel.mediaItemList.value = pairObject.songList
             libraryViewModel.albumItemList.value = pairObject.albumList
             libraryViewModel.artistItemList.value = pairObject.artistList
@@ -755,7 +755,6 @@ object MediaStoreUtils {
             }
             getPrivatePlaylist(libraryViewModel, context)
             Log.d("TAG", "FINISHED BUILDING!")
-            then?.let { it() }
         }
     }
 

@@ -152,4 +152,7 @@
     <string name="settings_blacklist_folder_summary">Filtre músicas de determinadas pastas (requer nova busca)</string>
     <string name="settings_blacklist_folder">Pastas ignoradas</string>
     <string name="flac_format">%1$d Hz · %2$d bits · Canais %3$d · Imagens %4$d</string>
+    <string name="indexing_library">Indexando biblioteca…</string>
+    <string name="indexing_percent">Indexando biblioteca · %1$d%%</string>
+    <string name="indexing_finishing">Finalizando a biblioteca…</string>
 </resources>

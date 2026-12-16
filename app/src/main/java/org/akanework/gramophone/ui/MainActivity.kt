@@ -24,6 +24,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
+import android.view.ViewGroup
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
@@ -45,7 +48,6 @@ import androidx.preference.PreferenceManager
 import coil3.imageLoader
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.akanework.gramophone.R
 import org.akanework.gramophone.core.playback.PlaybackConnection
@@ -78,7 +80,6 @@ class MainActivity : AppCompatActivity() {
     ) {}
 
     private val handler = Handler(Looper.getMainLooper())
-    private val reportFullyDrawnRunnable = Runnable { if (!ready) reportFullyDrawn() }
     private var ready = false
     private var autoPlay = false
     private lateinit var playbackConnection: PlaybackConnection
@@ -92,17 +93,34 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var container: FragmentContainerView
 
-    /**
-     * updateLibrary:
-     *   Calls [updateLibraryWithInCoroutine] in MediaStoreUtils and updates library.
-     */
     fun updateLibrary(then: (() -> Unit)? = null) {
-        // If library load takes more than 3s, exit splash to avoid ANR
-        if (!ready) handler.postDelayed(reportFullyDrawnRunnable, 3000)
-        lifecycleScope.launch(Dispatchers.Default) {
-            updateLibraryWithInCoroutine(libraryViewModel, this@MainActivity) {
-                if (!ready) reportFullyDrawn()
-                then?.let { it() }
+        if (libraryViewModel.mediaItemList.value == null) {
+            libraryViewModel.indexInitially(this)
+            return
+        }
+        lifecycleScope.launch {
+            updateLibraryWithInCoroutine(libraryViewModel, applicationContext) {}
+            then?.invoke()
+        }
+    }
+
+    private fun observeIndexing() {
+        val content = findViewById<ViewGroup>(android.R.id.content)
+        val overlay = layoutInflater.inflate(R.layout.library_indexing, content, false)
+        val bar = overlay.findViewById<ProgressBar>(R.id.indexing_progress)
+        val status = overlay.findViewById<TextView>(R.id.indexing_status)
+        libraryViewModel.indexing.observe(this) { percent ->
+            if (percent == null) {
+                content.removeView(overlay)
+                if (!ready && libraryViewModel.mediaItemList.value != null) reportFullyDrawn()
+            } else {
+                if (overlay.parent == null) content.addView(overlay)
+                bar.progress = percent
+                status.text = when (percent) {
+                    0 -> getString(R.string.indexing_library)
+                    100 -> getString(R.string.indexing_finishing)
+                    else -> getString(R.string.indexing_percent, percent)
+                }
             }
         }
     }
@@ -111,7 +129,7 @@ class MainActivity : AppCompatActivity() {
      * onCreate - core of MainActivity.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { !ready }
+        installSplashScreen()
         enableEdgeToEdgeProperly()
         super.onCreate(savedInstanceState)
         autoPlay = intent?.extras?.getBoolean(PLAYBACK_AUTO_START_FOR_FGS, false) == true
@@ -171,6 +189,8 @@ class MainActivity : AppCompatActivity() {
             bottomNavigationView.translationY = translationY
         }
 
+        observeIndexing()
+
         // Check all permissions.
         if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                     && ContextCompat.checkSelfPermission(
@@ -212,8 +232,7 @@ class MainActivity : AppCompatActivity() {
 
     // https://twitter.com/Piwai/status/1529510076196630528
     override fun reportFullyDrawn() {
-        handler.removeCallbacks(reportFullyDrawnRunnable)
-        if (ready) throw IllegalStateException("ready is already true")
+        if (ready) return
         ready = true
         Choreographer.getInstance().postFrameCallback {
             handler.postAtFrontOfQueueAsync {
