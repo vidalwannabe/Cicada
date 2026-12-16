@@ -86,6 +86,7 @@ import org.akanework.gramophone.ui.components.background.PlayerArtwork
 import org.akanework.gramophone.ui.components.controls.FavoriteControls
 import org.akanework.gramophone.ui.components.controls.PlaybackProgress
 import org.akanework.gramophone.ui.components.controls.ProgressControls
+import org.akanework.gramophone.ui.components.controls.showPlayerTrackMenu
 import org.akanework.gramophone.ui.components.lyrics.LyricAdapter
 import org.akanework.gramophone.ui.components.lyrics.LyricsScrollController
 import org.akanework.gramophone.ui.components.queue.QueueAdapter
@@ -401,6 +402,15 @@ class FullBottomSheet @JvmOverloads constructor(
                             or WindowInsetsCompat.Type.displayCutout(), Insets.NONE
                 )
                 .build()
+        }
+
+        for (buttonId in listOf(R.id.more_btn, R.id.more_btn_playlist)) {
+            val button = findViewById<View>(buttonId)
+            button.contentDescription = context.getString(R.string.track_options)
+            button.setOnClickListener { anchor ->
+                val track = instance?.currentMediaItem ?: return@setOnClickListener
+                activity.showPlayerTrackMenu(anchor, track) { minimize?.invoke() }
+            }
         }
 
         bottomSheetTimerButton.setOnClickListener {
