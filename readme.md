@@ -1,13 +1,6 @@
-# Gramophone
-![GitHub](https://img.shields.io/github/license/AkaneTan/Gramophone?style=flat-square&logoColor=white&labelColor=black&color=white)
-![GitHub tag (with filter)](https://img.shields.io/github/v/tag/AkaneTan/Gramophone?style=flat-square&logoColor=white&labelColor=black&color=white)
-[![Static Badge](https://img.shields.io/badge/Telegram-Content?style=flat-square&logo=telegram&logoColor=black&color=white)](https://t.me/AkaneDev)
+# cicada
 
-A sane music player built with media3 and material design library that is following android's standard strictly.
-
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get it on F-Droid"
-     height="80">](https://f-droid.org/packages/org.akanework.gramophone/)
+An Android music player forked from [Accord Legacy](https://github.com/FoedusProgramme/AccordLegacy), based on [Gramophone](https://github.com/AkaneTan/Gramophone).
 
 ## Features
 - Up-to-date material 3 design
@@ -30,11 +23,6 @@ A sane music player built with media3 and material design library that is follow
 | ![Screenshot 7](https://raw.githubusercontent.com/AkaneTan/Gramophone/beta/fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_7.jpg) | ![Screenshot 8](https://raw.githubusercontent.com/AkaneTan/Gramophone/beta/fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_8.jpg) | ![Screenshot 9](https://raw.githubusercontent.com/AkaneTan/Gramophone/beta/fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot_9.jpg) |
 
 
-## Installation
-You can download the latest stable version of the app from [GitHub releases](https://github.com/AkaneTan/Gramophone/releases/latest), or from [F-Droid](https://f-droid.org/packages/org.akanework.gramophone/).
-
-Beta versions and sneak peeks are available in the [telegram channel](https://t.me/AkaneDistribution) or [chat](https://t.me/AkaneDev).
-
 ## Building
 To build this app, you will need the latest beta version of [android studio](https://developer.android.com/studio) and a fast network.
 
@@ -53,7 +41,7 @@ In it type:
 releaseType="SelfBuilt"
 ```
 
-After this launch android studio, import your own signature. You should be able to build gramophone now.
+After this launch android studio, import your own signature. You should be able to build cicada now.
 
 ## License
 This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](https://github.com/AkaneTan/Gramophone/blob/beta/LICENSE) file for details.

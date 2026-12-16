@@ -65,7 +65,7 @@ jobs:
           echo "APK_FILE_UNIVERSAL=$(find app/build/outputs/apk/release -name '*-universal-*.apk')" >> $GITHUB_ENV
           GIT_COMMIT_HASH=$(git rev-parse --short HEAD)
           ACCORD_VERSION=$(grep "versionName" app/build.gradle.kts | awk -F'"' '{print $2}' | head -n 1)
-          APK_FILE_NAME=Accord-$ACCORD_VERSION-$GIT_COMMIT_HASH
+          APK_FILE_NAME=cicada-$ACCORD_VERSION-$GIT_COMMIT_HASH
           echo "APK_FILE_NAME_X64=$APK_FILE_NAME-x86_64" >> $GITHUB_ENV
           echo "APK_FILE_NAME_ARM64=$APK_FILE_NAME-arm64-v8a" >> $GITHUB_ENV
           echo "APK_FILE_NAME_UNIVERSAL=$APK_FILE_NAME-universal" >> $GITHUB_ENV
