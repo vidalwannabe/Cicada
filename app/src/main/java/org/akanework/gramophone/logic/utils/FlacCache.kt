@@ -12,8 +12,8 @@ import java.io.File
 internal class FlacCache(context: Context) : Closeable {
     private val indexKeys = setOf(
         "TITLE", "ALBUM", "ALBUMARTIST", "ALBUM ARTIST", "ARTIST", "GENRE", "DATE", "YEAR",
-        "COMPOSER", "WRITER", "TRACKNUMBER", "DISCNUMBER"
-    )
+        "COMPOSER", "WRITER", "TRACKNUMBER", "DISCNUMBER", "COMPILATION"
+    ) + FlacTags.typeKeys
     private val file = File(context.cacheDir, "flac-index-v1.db")
     private var database: SQLiteDatabase? = null
 
@@ -27,7 +27,7 @@ internal class FlacCache(context: Context) : Closeable {
     }
 
     fun read(audio: File, generation: Long, modified: Long, size: Long): FlacTags {
-        val stamp = "$generation:$modified:$size"
+        val stamp = "2:$generation:$modified:$size"
         val cached = try {
             open().rawQuery("SELECT fields FROM tags WHERE path=? AND stamp=?", arrayOf(audio.path, stamp)).use {
                 if (it.moveToFirst()) it.getString(0) else null

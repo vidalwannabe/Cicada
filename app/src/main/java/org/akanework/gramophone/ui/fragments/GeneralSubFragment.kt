@@ -35,6 +35,7 @@ import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.ui.LibraryViewModel
 import org.akanework.gramophone.ui.adapters.SongAdapter
 import org.akanework.gramophone.ui.adapters.Sorter
+import org.akanework.gramophone.ui.adapters.applyDetailInsets
 import org.akanework.gramophone.ui.adapters.genreSections
 import kotlin.random.Random
 
@@ -83,7 +84,9 @@ class GeneralSubFragment : BaseFragment(true) {
         val position = bundle.getInt("Position")
 
         topAppBar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
-        recyclerView.enableEdgeToEdgePaddingListener()
+        if (itemType == R.id.genres || itemType == R.id.album || itemType == R.id.special_album)
+            recyclerView.applyDetailInsets()
+        else recyclerView.enableEdgeToEdgePaddingListener()
         recyclerView.setAppBar(appBarLayout)
 
         val title: String?

@@ -9,6 +9,14 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class FlacReaderTest {
+    @Test fun releaseTypesRespectExplicitTagsAndSecondaryTypes() {
+        assertEquals("single", FlacTags(listOf("type= Single ", "ALBUMTYPE=album")).releaseType("1"))
+        assertEquals("compilation", FlacTags(listOf("MUSICBRAINZ_ALBUMTYPE=Album; Compilation")).releaseType(null))
+        assertEquals("ep", FlacTags(listOf("TYPE=EP")).releaseType(null))
+        assertEquals("compilation", FlacTags.EMPTY.releaseType("1"))
+        assertNull(FlacTags.EMPTY.releaseType(null))
+    }
+
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun readsAllPerformersInFileOrderAndKeepsAlbumArtistSeparate() {

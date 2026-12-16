@@ -155,4 +155,10 @@
     <string name="indexing_library">Indexando biblioteca…</string>
     <string name="indexing_percent">Indexando biblioteca · %1$d%%</string>
     <string name="indexing_finishing">Finalizando a biblioteca…</string>
+    <string name="most_played">Mais ouvidas</string>
+    <string name="category_singles">Singles</string>
+    <string name="category_compilations">Coletâneas</string>
+    <string name="category_eps">EPs</string>
+    <string name="category_live">Ao vivo</string>
+    <string name="category_soundtracks">Trilhas sonoras</string>
 </resources>

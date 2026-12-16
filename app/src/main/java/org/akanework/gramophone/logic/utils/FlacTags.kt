@@ -25,7 +25,18 @@ internal class FlacTags(val comments: List<String>) {
     operator fun get(key: String): String? = values(key).firstOrNull()
     fun number(key: String) = get(key)?.substringBefore('/')?.trim()?.toIntOrNull()?.takeIf { it > 0 }
 
+    fun releaseType(compilation: String?): String? {
+        val types = typeKeys.asSequence().map { values(it) }.firstOrNull { it.isNotEmpty() }
+            .orEmpty().flatMap { it.lowercase().split(';', '/', ',') }
+            .map { it.trim() }.filter { it.isNotEmpty() }
+        // MusicBrainz can pair "album" with a more specific secondary type.
+        return types.firstOrNull { it != "album" } ?: types.firstOrNull()
+            ?: "compilation".takeIf { (get("COMPILATION") ?: compilation)?.lowercase() in setOf("1", "true", "yes") }
+    }
+
     companion object {
+        val typeKeys = listOf("TYPE", "RELEASETYPE", "RELEASE TYPE", "RELEASE_TYPE",
+            "ALBUMTYPE", "ALBUM TYPE", "MUSICBRAINZ_ALBUMTYPE", "MUSICBRAINZ ALBUM TYPE")
         val EMPTY = FlacTags(emptyList())
     }
 }

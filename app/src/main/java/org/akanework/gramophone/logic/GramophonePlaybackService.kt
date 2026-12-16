@@ -17,6 +17,7 @@
 
 package org.akanework.gramophone.logic
 
+import org.akanework.gramophone.logic.utils.PlayCounts
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -127,6 +128,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     private var shuffleFactory:
             ((Int) -> ((CircularShuffleOrder) -> Unit) -> CircularShuffleOrder)? = null
     private lateinit var customCommands: List<CommandButton>
+    private lateinit var playCounts: PlayCounts
     private lateinit var handler: Handler
     private lateinit var nm: NotificationManagerCompat
     private lateinit var lastPlayedManager: LastPlayedManager
@@ -184,6 +186,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     override fun onCreate() {
         instanceForWidgetAndLyricsOnly = this
         handler = Handler(Looper.getMainLooper())
+        playCounts = PlayCounts(this, handler)
         super.onCreate()
         nm = NotificationManagerCompat.from(this)
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
@@ -382,6 +385,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     // When destroying, we should release server side player
     // alongside with the mediaSession.
     override fun onDestroy() {
+        playCounts.pause()
         prefs.unregisterOnSharedPreferenceChangeListener(lyricsPreferences)
         lyricsScope.cancel()
         instanceForWidgetAndLyricsOnly = null
@@ -583,6 +587,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
 
     override fun onEvents(player: Player, events: Player.Events) {
         super.onEvents(player, events)
+        playCounts.onEvents(player, events)
         // if timeline changed, handle shuffle update in onTimelineChanged() instead
         // (onTimelineChanged() runs before both this callback and onShuffleModeEnabledChanged(),
         // which means shuffleFactory != null is not a valid check)

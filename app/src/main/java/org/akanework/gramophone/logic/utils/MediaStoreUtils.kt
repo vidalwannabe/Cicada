@@ -549,6 +549,9 @@ object MediaStoreUtils {
                             .setRecordingYear(dateTakenYear)
                             .setReleaseYear(year)
                             .setExtras(Bundle().apply {
+                                if (albumArtists.isNotEmpty()) putStringArray("AlbumArtists", albumArtists.toTypedArray())
+                                tags.releaseType(compilation)?.let { putString("ReleaseType", it) }
+                                tags["DATE"]?.let { putString("ReleaseDate", it.take(10)) }
                                 if (artists.size > 1) putStringArray("Artists", artists.toTypedArray())
                                 if (genres.size > 1) putStringArray("Genres", genres.toTypedArray())
                                 if (artistId != null) {

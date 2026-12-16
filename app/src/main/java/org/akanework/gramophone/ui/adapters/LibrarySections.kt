@@ -3,6 +3,8 @@ package org.akanework.gramophone.ui.adapters
 import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.media3.common.MediaItem
 import androidx.recyclerview.widget.ConcatAdapter
@@ -11,7 +13,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.dpToPx
+import org.akanework.gramophone.logic.enableEdgeToEdgePaddingListener
 import org.akanework.gramophone.logic.findBaseWrapperFragment
+import org.akanework.gramophone.logic.utils.PlayCounts
 import org.akanework.gramophone.logic.ui.MyRecyclerView
 import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.ui.LibraryViewModel
@@ -36,18 +40,7 @@ internal fun Fragment.genreSections(
             .thenByDescending { it.second })
         .map { it.first }
     val artists = inGenre(library.artistItemList.value).sortedByDescending { it.second }.map { it.first }
-    val songs = SongAdapter(
-        this, tracks.shuffled(Random(seed)), canSort = true, helper = null,
-        ownsView = false, isSubFragment = true, rawOrderExposed = true
-    )
-    val albumCards = GenreCards(albums) { album ->
-        val position = library.albumItemList.value?.indexOf(album) ?: -1
-        if (position >= 0) findBaseWrapperFragment()?.replaceFragment(GeneralSubFragment()) {
-            putInt("Item", R.id.album)
-            putInt("Position", position)
-        }
-    }
-    val artistCards = GenreCards(artists) { artist ->
+    val artistCards = LibraryCards(artists) { artist ->
         val position = library.artistItemList.value?.indexOf(artist) ?: -1
         if (position >= 0) findBaseWrapperFragment()?.replaceFragment(ArtistSubFragment()) {
             putInt("Item", R.id.artist)
@@ -56,10 +49,74 @@ internal fun Fragment.genreSections(
     }
 
     return ConcatAdapter(
-        HeaderAdapter(R.string.category_songs), HorizontalRow(songs, songRows = tracks.size.coerceIn(1, 5)),
-        HeaderAdapter(R.string.category_albums), HorizontalRow(albumCards),
+        HeaderAdapter(R.string.category_songs), songRow(tracks.shuffled(Random(seed))),
+        HeaderAdapter(R.string.category_albums), albumRow(library, albums),
         HeaderAdapter(R.string.category_artists), HorizontalRow(artistCards)
     )
+}
+
+internal fun MyRecyclerView.applyDetailInsets() {
+    val clearance = 32.dpToPx(context)
+    val navigation = resources.getDimensionPixelSize(R.dimen.bottom_sheet_height)
+    enableEdgeToEdgePaddingListener { insets ->
+        // The player can already include both the app navigation bar and system insets.
+        val system = ViewCompat.getRootWindowInsets(this)
+            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        val bottom = maxOf(insets.bottom, system + navigation) + clearance
+        setPadding(paddingLeft, paddingTop, paddingRight, bottom)
+    }
+}
+
+private fun Fragment.songRow(tracks: List<MediaItem>) = HorizontalRow(
+    SongAdapter(this, tracks, canSort = true, helper = null,
+        ownsView = false, isSubFragment = true, rawOrderExposed = true),
+    songRows = tracks.size.coerceIn(1, 5)
+)
+
+private fun Fragment.albumRow(library: LibraryViewModel, albums: List<MediaStoreUtils.Album>): HorizontalRow {
+    val albumCards = LibraryCards(albums) { album ->
+        val position = library.albumItemList.value?.indexOf(album) ?: -1
+        if (position >= 0) findBaseWrapperFragment()?.replaceFragment(GeneralSubFragment()) {
+            putInt("Item", R.id.album)
+            putInt("Position", position)
+        }
+    }
+    return HorizontalRow(albumCards)
+}
+
+internal fun Fragment.artistSections(
+    library: LibraryViewModel,
+    artist: MediaStoreUtils.Artist
+): ConcatAdapter {
+    val sections = ConcatAdapter()
+    if (artist.songList.isNotEmpty()) {
+        val counts = PlayCounts.preferences(requireContext()).all
+        val songs = artist.songList.sortedByDescending { counts[it.mediaId] as? Int ?: 0 }
+        sections.addAdapter(HeaderAdapter(R.string.most_played))
+        sections.addAdapter(songRow(songs))
+    }
+    val titles = linkedMapOf(
+        "album" to R.string.category_albums, "single" to R.string.category_singles,
+        "compilation" to R.string.category_compilations, "ep" to R.string.category_eps,
+        "live" to R.string.category_live, "soundtrack" to R.string.category_soundtracks
+    )
+    val releases = artist.albumList.distinct().groupBy { album ->
+        album.songList.firstNotNullOfOrNull { it.mediaMetadata.extras?.getString("ReleaseType") } ?: "album"
+    }
+    for (type in titles.keys + releases.keys.sorted()) {
+        val albums = releases[type] ?: continue
+        val latest = albums.sortedWith(compareByDescending<MediaStoreUtils.Album> { album ->
+            album.songList.firstNotNullOfOrNull { it.mediaMetadata.extras?.getString("ReleaseDate") }
+                ?: album.albumYear?.toString()
+        }.thenByDescending { album ->
+            album.songList.maxOfOrNull { it.mediaMetadata.extras?.getLong("AddDate") ?: 0L }
+        })
+        val title = titles[type]?.let { HeaderAdapter(it) }
+            ?: HeaderAdapter(0, customTitle = type.replaceFirstChar { it.titlecase() })
+        sections.addAdapter(title)
+        sections.addAdapter(albumRow(library, latest))
+    }
+    return sections
 }
 
 private class HorizontalRow(
@@ -103,10 +160,10 @@ private class HorizontalRow(
     }
 }
 
-private class GenreCards<T : MediaStoreUtils.Item>(
+private class LibraryCards<T : MediaStoreUtils.Item>(
     private val items: List<T>,
     private val open: (T) -> Unit
-) : RecyclerView.Adapter<GenreCards.Holder>() {
+) : RecyclerView.Adapter<LibraryCards.Holder>() {
     class Holder(parent: ViewGroup) : RecyclerView.ViewHolder(
         LayoutInflater.from(parent.context).inflate(R.layout.homepage_recommend_card, parent, false)
     ) {

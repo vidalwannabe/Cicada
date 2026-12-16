@@ -10,7 +10,8 @@ import org.akanework.gramophone.R
 
 class HeaderAdapter(
     @StringRes private val title: Int,
-    visible: Boolean = true
+    visible: Boolean = true,
+    private val customTitle: String? = null
 ) : RecyclerView.Adapter<HeaderAdapter.HeaderViewHolder>() {
 
     var visible = visible
@@ -28,7 +29,8 @@ class HeaderAdapter(
     }
 
     override fun onBindViewHolder(holder: HeaderViewHolder, position: Int) {
-        (holder.itemView as TextView).setText(title)
+        val view = holder.itemView as TextView
+        if (customTitle == null) view.setText(title) else view.text = customTitle
     }
 
     override fun getItemCount(): Int = if (visible) 1 else 0
