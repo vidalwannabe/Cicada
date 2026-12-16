@@ -41,6 +41,9 @@
     <string name="unknown_genre">Unknown genre</string>
     <string name="unknown_year">Unknown year</string>
     <string name="refreshed_songs">Refreshed %1$s songs</string>
+    <string name="recent_searches">Recent searches</string>
+    <string name="clear_history">Clear all</string>
+    <string name="remove_query">Remove %1$s from history</string>
     <string name="search">Search</string>
     <string name="settings_app_name">App name</string>
     <string name="settings_contributors">Contributors</string>

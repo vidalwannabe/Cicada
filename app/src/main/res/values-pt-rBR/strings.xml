@@ -95,6 +95,9 @@
     <string name="category_playlists">Playlists</string>
     <string name="follow_system">Seguir o sistema</string>
     <string name="list">Lista</string>
+    <string name="recent_searches">Pesquisas recentes</string>
+    <string name="clear_history">Limpar tudo</string>
+    <string name="remove_query">Remover %1$s do histórico</string>
     <string name="search">Pesquisar</string>
     <string name="now_playing">Reproduzindo</string>
     <string name="grid">Grade</string>

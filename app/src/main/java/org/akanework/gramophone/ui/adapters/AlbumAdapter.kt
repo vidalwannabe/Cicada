@@ -33,14 +33,16 @@ class AlbumAdapter(
     albumList: MutableLiveData<List<MediaStoreUtils.Album>>?,
     ownsView: Boolean = true,
     isSubFragment: Boolean = false,
-    fallbackSpans: Int = 1
+    fallbackSpans: Int = 1,
+    searchResults: Boolean = false
 ) : BaseAdapter<MediaStoreUtils.Album>
     (
     fragment,
     liveData = albumList,
     sortHelper = StoreAlbumHelper(),
     naturalOrderHelper = null,
-    initialSortType = Sorter.Type.ByTitleAscending,
+    initialSortType = if (searchResults) Sorter.Type.NativeOrder else Sorter.Type.ByTitleAscending,
+    rawOrderExposed = searchResults,
     pluralStr = R.plurals.albums,
     ownsView = ownsView,
     defaultLayoutType = LayoutType.GRID,

@@ -79,6 +79,7 @@
                     android:autofillHints=""
                     android:backgroundTint="@android:color/transparent"
                     android:hint="@string/song_artist_album"
+                    android:imeOptions="actionSearch"
                     android:inputType="text"
                     android:padding="0dp"
                     android:singleLine="true"

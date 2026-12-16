@@ -398,7 +398,10 @@ abstract class BaseAdapter<T>(
         holder.card.bind(titleOf(item) ?: virtualTitleOf(item), coverOf(item), defaultCover) {
             subTitleOf(item)
         }
-        holder.itemView.setOnClickListener { onClick(item) }
+        holder.itemView.setOnClickListener {
+            onItemSelected?.invoke()
+            onClick(item)
+        }
         holder.moreButton.setOnClickListener {
             val popupMenu = PopupMenu(it.context, it)
             onMenu(item, popupMenu)
@@ -475,6 +478,7 @@ abstract class BaseAdapter<T>(
         return sorter.sortingHelper.getCover(item)
     }
 
+    internal var onItemSelected: (() -> Unit)? = null
     protected abstract fun onClick(item: T)
     protected abstract fun onMenu(item: T, popupMenu: PopupMenu)
     private fun isPinned(item: T): Boolean {

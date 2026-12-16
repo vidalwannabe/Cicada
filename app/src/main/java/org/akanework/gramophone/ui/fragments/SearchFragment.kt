@@ -21,6 +21,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.widget.addTextChangedListener
@@ -33,6 +34,7 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +48,7 @@ import org.akanework.gramophone.ui.adapters.AlbumAdapter
 import org.akanework.gramophone.ui.adapters.ArtistAdapter
 import org.akanework.gramophone.ui.adapters.BaseAdapter
 import org.akanework.gramophone.ui.adapters.HeaderAdapter
+import org.akanework.gramophone.ui.adapters.RecentSearchAdapter
 import org.akanework.gramophone.ui.adapters.SongAdapter
 
 /**
@@ -59,9 +62,9 @@ class SearchFragment : BaseFragment(null) {
     private val libraryViewModel: LibraryViewModel by activityViewModels()
 
     private data class Results(
-        val artists: List<MediaStoreUtils.Artist> = emptyList(),
-        val albums: List<MediaStoreUtils.Album> = emptyList(),
-        val songs: List<MediaItem> = emptyList()
+        val artists: RankedResults<MediaStoreUtils.Artist> = RankedResults(),
+        val albums: RankedResults<MediaStoreUtils.Album> = RankedResults(),
+        val songs: RankedResults<MediaItem> = RankedResults()
     )
 
     override fun onCreateView(
@@ -84,7 +87,9 @@ class SearchFragment : BaseFragment(null) {
             this, libraryViewModel.artistItemList, libraryViewModel.albumArtistItemList,
             searchResults = true
         )
-        val albums = AlbumAdapter(this, emptyList(), isSubFragment = true).apply {
+        val albums = AlbumAdapter(
+            this, albumList = null, ownsView = false, isSubFragment = true, searchResults = true
+        ).apply {
             layoutType = BaseAdapter.LayoutType.LIST
         }
         val songs = SongAdapter(
@@ -101,19 +106,52 @@ class SearchFragment : BaseFragment(null) {
         recyclerView.enableEdgeToEdgePaddingListener(ime = true)
         recyclerView.setAppBar(appBarLayout)
         recyclerView.layoutManager = LinearLayoutManager(activity)
-        val sections = ConcatAdapter(artistHeader, artists, albumHeader, albums, songHeader, songs)
-        recyclerView.adapter = sections
+        val artistSection = ConcatAdapter(artistHeader, artists)
+        val albumSection = ConcatAdapter(albumHeader, albums)
+        val songSection = ConcatAdapter(songHeader, songs)
+        val sections = ConcatAdapter(artistSection, albumSection, songSection)
+        val history = RecentSearchAdapter(requireContext()) { query ->
+            editText.setText(query)
+            editText.setSelection(query.length)
+            editText.requestFocus()
+        }
+        recyclerView.adapter = history
         recyclerView.fastScroll(null, null)
         topAppBar.applyGeneralMenuItem(this, libraryViewModel)
 
         fun render(results: Results) {
-            artistHeader.visible = results.artists.isNotEmpty()
-            albumHeader.visible = results.albums.isNotEmpty()
-            songHeader.visible = results.songs.isNotEmpty()
-            artists.updateList(results.artists, now = true, canDiff = false)
-            albums.updateList(results.albums, now = true, canDiff = false)
-            songs.updateList(results.songs, now = true, canDiff = false)
+            artistHeader.visible = results.artists.items.isNotEmpty()
+            albumHeader.visible = results.albums.items.isNotEmpty()
+            songHeader.visible = results.songs.items.isNotEmpty()
+            artists.updateList(results.artists.items, now = true, canDiff = false)
+            albums.updateList(results.albums.items, now = true, canDiff = false)
+            songs.updateList(results.songs.items, now = true, canDiff = false)
+
+            val order = listOf(
+                artistSection to results.artists.best,
+                albumSection to results.albums.best,
+                songSection to results.songs.best
+            ).sortedBy { it.second }
+            order.forEachIndexed { index, (section, _) ->
+                if (sections.adapters[index] !== section) {
+                    sections.removeAdapter(section)
+                    sections.addAdapter(index, section)
+                }
+            }
             recyclerView.scrollToPosition(0)
+        }
+
+        var saveJob: Job? = null
+        fun rememberQuery() {
+            saveJob?.cancel()
+            history.remember(editText.text.toString().trim())
+        }
+        artists.onItemSelected = ::rememberQuery
+        albums.onItemSelected = ::rememberQuery
+        songs.onItemSelected = ::rememberQuery
+        editText.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_SEARCH) rememberQuery()
+            false
         }
 
         var search: Job? = null
@@ -121,29 +159,35 @@ class SearchFragment : BaseFragment(null) {
             search?.cancel()
             val query = editText.text.toString().trim()
             if (query.isEmpty()) {
-                if (sections.itemCount > 0) render(Results())
+                if (recyclerView.adapter !== history) recyclerView.adapter = history
                 return
+            }
+            if (recyclerView.adapter !== sections) {
+                // Do not briefly redisplay the previous search when leaving history.
+                render(Results())
+                recyclerView.adapter = sections
             }
             val libraryArtists = libraryViewModel.artistItemList.value.orEmpty()
             val libraryAlbums = libraryViewModel.albumItemList.value.orEmpty()
             val librarySongs = libraryViewModel.mediaItemList.value.orEmpty()
             search = viewLifecycleOwner.lifecycleScope.launch {
                 val results = withContext(Dispatchers.Default) {
-                    fun CharSequence?.matchesQuery(): Boolean = this?.contains(query, true) == true
                     Results(
-                        artists = libraryArtists.filter {
+                        artists = libraryArtists.rankMatches {
                             ensureActive()
-                            it.title.matchesQuery()
+                            it.title.matchQuery(query)
                         },
-                        albums = libraryAlbums.filter {
+                        albums = libraryAlbums.rankMatches {
                             ensureActive()
-                            it.title.matchesQuery() || it.artist.matchesQuery()
+                            it.title.matchQuery(query) { it.artist?.contains(query, true) == true }
                         },
-                        songs = librarySongs.filter {
+                        songs = librarySongs.rankMatches {
                             ensureActive()
                             val metadata = it.mediaMetadata
-                            metadata.title.matchesQuery() || metadata.albumTitle.matchesQuery() ||
-                                metadata.artist.matchesQuery()
+                            metadata.title.matchQuery(query) {
+                                metadata.albumTitle?.contains(query, true) == true ||
+                                    metadata.artist?.contains(query, true) == true
+                            }
                         }
                     )
                 }
@@ -151,7 +195,17 @@ class SearchFragment : BaseFragment(null) {
             }
         }
 
-        editText.addTextChangedListener { refresh() }
+        editText.addTextChangedListener { text ->
+            saveJob?.cancel()
+            refresh()
+            if (!text.isNullOrBlank()) {
+                val query = text.toString().trim()
+                saveJob = viewLifecycleOwner.lifecycleScope.launch {
+                    delay(1000)
+                    history.remember(query)
+                }
+            }
+        }
         libraryViewModel.artistItemList.observe(viewLifecycleOwner) { refresh() }
         libraryViewModel.albumItemList.observe(viewLifecycleOwner) { refresh() }
         libraryViewModel.mediaItemList.observe(viewLifecycleOwner) { refresh() }
