@@ -1,4 +1,4 @@
-# cicada
+# Cicada
 
 An Android music player forked from [Accord Legacy](https://github.com/FoedusProgramme/AccordLegacy), based on [Gramophone](https://github.com/AkaneTan/Gramophone).
 
@@ -41,7 +41,7 @@ In it type:
 releaseType="SelfBuilt"
 ```
 
-After this launch android studio, import your own signature. You should be able to build cicada now.
+After this launch android studio, import your own signature. You should be able to build Cicada now.
 
 ## License
 This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](https://github.com/AkaneTan/Gramophone/blob/beta/LICENSE) file for details.
