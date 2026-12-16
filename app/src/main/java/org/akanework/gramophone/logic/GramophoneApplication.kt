@@ -72,7 +72,12 @@ class GramophoneApplication : Application(), SingletonImageLoader.Factory, Threa
             StrictMode.setThreadPolicy(
                 ThreadPolicy.Builder()
                     .detectAll().permitDiskReads() // permit disk reads due to media3 setMetadata() TODO extra player thread
-                    .penaltyLog().penaltyDialog().build())
+                    .penaltyLog()
+                    .apply {
+                        // Keep interactive diagnostics for local development only.
+                        if (BuildConfig.RELEASE_TYPE != "CI") penaltyDialog()
+                    }
+                    .build())
             StrictMode.setVmPolicy(
                 VmPolicy.Builder()
                     .detectAll()
