@@ -40,7 +40,12 @@ def main(revision):
     paths = subprocess.check_output(
         ["git", "ls-tree", "-r", "--name-only", revision, "--", str(RES)], cwd=ROOT, text=True
     )
-    layouts = [Path(p) for p in paths.splitlines() if p.startswith(str(RES / "layout")) and p.endswith(".xml")]
+    # About was redesigned separately from the player refactor.
+    about = {"dialog_about.xml", "fragment_about.xml", "fragment_about_inner.xml"}
+    layouts = [
+        path for path in map(Path, paths.splitlines())
+        if path.parent.name.startswith("layout") and path.suffix == ".xml" and path.name not in about
+    ]
     assert layouts
     for path in layouts:
         old = expanded(path, revision, {})
