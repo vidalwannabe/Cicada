@@ -33,6 +33,7 @@ import org.akanework.gramophone.logic.enableEdgeToEdgePaddingListener
 import org.akanework.gramophone.logic.ui.MyRecyclerView
 import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.ui.LibraryViewModel
+import org.akanework.gramophone.ui.adapters.AlbumPageAdapter
 import org.akanework.gramophone.ui.adapters.SongAdapter
 import org.akanework.gramophone.ui.adapters.Sorter
 import org.akanework.gramophone.ui.adapters.applyDetailInsets
@@ -94,40 +95,20 @@ class GeneralSubFragment : BaseFragment(true) {
         var helper: Sorter.NaturalOrderHelper<MediaItem>? = null
 
         when (itemType) {
-            R.id.album -> {
-                val item = libraryViewModel.albumItemList.value!![position]
-                title = item.title ?: requireContext().getString(R.string.unknown_album)
-                itemList = item.songList
-                helper =
-                    Sorter.NaturalOrderHelper {
-                        it.mediaMetadata.trackNumber?.plus(
-                            it.mediaMetadata.discNumber?.times(1000) ?: 0
-                        ) ?: 0
-                    }
-            }
-
-            R.id.special_album -> {
-                if (libraryViewModel.privateAlbumList.isNotEmpty()) {
-                    val item = libraryViewModel.privateAlbumList[position]
-                    title = item.title ?: requireContext().getString(R.string.unknown_album)
-                    itemList = item.songList
-                    helper =
-                        Sorter.NaturalOrderHelper {
-                            it.mediaMetadata.trackNumber?.plus(
-                                it.mediaMetadata.discNumber?.times(1000) ?: 0
-                            ) ?: 0
-                        }
-                } else {
-                    requireParentFragment().childFragmentManager.popBackStack()
+            R.id.album, R.id.special_album -> {
+                val albums = if (itemType == R.id.special_album) libraryViewModel.privateAlbumList
+                    else libraryViewModel.albumItemList.value.orEmpty()
+                val album = albums.getOrNull(position)
+                if (album == null) {
+                    parentFragmentManager.popBackStack()
                     return null
                 }
+                collapsingToolbarLayout.isTitleEnabled = false
+                collapsingToolbarLayout.layoutParams.height = topAppBar.layoutParams.height
+                recyclerView.layoutManager = LinearLayoutManager(requireContext())
+                recyclerView.adapter = AlbumPageAdapter(this, album)
+                return rootView
             }
-
-            /*R.id.artist -> {
-                val item = libraryViewModel.artistItemList.value!![position]
-                title = item.title ?: requireContext().getString(R.string.unknown_artist)
-                itemList = item.songList
-            } TODO */
 
             R.id.genres -> {
                 val genre = libraryViewModel.genreItemList.value?.getOrNull(position)
