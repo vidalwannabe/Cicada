@@ -13,6 +13,17 @@ import org.akanework.gramophone.ui.fragments.GeneralSubFragment
 import org.akanework.gramophone.ui.fragments.ViewPagerFragment
 
 internal fun MainActivity.showPlayerTrackMenu(anchor: View, track: MediaItem, minimize: () -> Unit) {
+    val popup = PopupMenu(anchor.context, anchor)
+    configureTrackMenu(popup, track, showPlayNext = false, onNavigate = minimize)
+    popup.show()
+}
+
+internal fun MainActivity.configureTrackMenu(
+    popup: PopupMenu,
+    track: MediaItem,
+    showPlayNext: Boolean,
+    onNavigate: () -> Unit = {}
+) {
     val library = libraryViewModel
     val mediaId = track.mediaId
     val genre = track.mediaMetadata.genre?.takeIf { it.isNotBlank() }
@@ -30,16 +41,18 @@ internal fun MainActivity.showPlayerTrackMenu(anchor: View, track: MediaItem, mi
         else -> -1
     }
 
-    val popup = PopupMenu(anchor.context, anchor)
-    fun option(action: Int, title: String) {
-        popup.menu.add(0, action, 0, title).isEnabled = positionFor(action) >= 0
+    popup.inflate(R.menu.more_menu)
+    popup.menu.findItem(R.id.play_next).isVisible = showPlayNext
+    popup.menu.findItem(R.id.genres).title = getString(R.string.go_to_genre, genre)
+    for (action in listOf(R.id.album, R.id.artist, R.id.genres, R.id.details)) {
+        popup.menu.findItem(action).isEnabled = positionFor(action) >= 0
     }
-    option(R.id.album, getString(R.string.go_to_album))
-    option(R.id.artist, getString(R.string.go_to_artists))
-    option(R.id.genres, getString(R.string.go_to_genre, genre))
-    option(R.id.details, getString(R.string.details))
 
     popup.setOnMenuItemClickListener { item ->
+        if (item.itemId == R.id.play_next) {
+            playback.enqueueNext(listOf(track))
+            return@setOnMenuItemClickListener true
+        }
         val pager = supportFragmentManager.findFragmentById(R.id.container) as? ViewPagerFragment
         val page = pager?.childFragmentManager?.fragments
             ?.filterIsInstance<BaseWrapperFragment>()?.firstOrNull { it.isResumed }
@@ -58,8 +71,7 @@ internal fun MainActivity.showPlayerTrackMenu(anchor: View, track: MediaItem, mi
             putInt("Position", position)
             putInt("Item", item.itemId)
         }
-        minimize()
+        onNavigate()
         true
     }
-    popup.show()
 }
