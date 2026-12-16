@@ -45,7 +45,6 @@ import androidx.preference.PreferenceManager
 import coil3.imageLoader
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.akanework.gramophone.R
 import org.akanework.gramophone.core.playback.PlaybackConnection
@@ -53,7 +52,6 @@ import org.akanework.gramophone.core.playback.PlaybackController
 import org.akanework.gramophone.logic.enableEdgeToEdgeProperly
 import org.akanework.gramophone.logic.getBooleanStrict
 import org.akanework.gramophone.logic.postAtFrontOfQueueAsync
-import org.akanework.gramophone.logic.utils.MediaStoreUtils.updateLibraryWithInCoroutine
 import org.akanework.gramophone.ui.components.PlayerBottomSheet
 import org.akanework.gramophone.ui.fragments.BaseFragment
 
@@ -92,18 +90,12 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var container: FragmentContainerView
 
-    /**
-     * updateLibrary:
-     *   Calls [updateLibraryWithInCoroutine] in MediaStoreUtils and updates library.
-     */
     fun updateLibrary(then: (() -> Unit)? = null) {
-        // If library load takes more than 3s, exit splash to avoid ANR
         if (!ready) handler.postDelayed(reportFullyDrawnRunnable, 3000)
-        lifecycleScope.launch(Dispatchers.Default) {
-            updateLibraryWithInCoroutine(libraryViewModel, this@MainActivity) {
-                if (!ready) reportFullyDrawn()
-                then?.let { it() }
-            }
+        val scan = libraryViewModel.refreshLibrary(this)
+        if (then != null) lifecycleScope.launch {
+            scan.join()
+            if (!scan.isCancelled) then()
         }
     }
 
@@ -169,6 +161,10 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState != null) {
             val translationY = savedInstanceState.getFloat("bottomNavigationTranslationY")
             bottomNavigationView.translationY = translationY
+        }
+
+        libraryViewModel.mediaItemList.observe(this) {
+            if (!ready) reportFullyDrawn()
         }
 
         // Check all permissions.

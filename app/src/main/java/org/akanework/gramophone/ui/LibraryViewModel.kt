@@ -19,6 +19,7 @@ package org.akanework.gramophone.ui
 
 import android.content.Context
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,6 +54,16 @@ class LibraryViewModel : ViewModel() {
     val recommendList: MutableLiveData<RecommendationFactory.RecommendList> = MutableLiveData()
     var privatePlaylistId: Long = 0
     private val favoriteWrites = Mutex()
+    private var scan: Job? = null
+
+    // Rotation and repeated refresh taps share the same scan and its cache writer.
+    fun refreshLibrary(context: Context): Job {
+        scan?.takeIf { it.isActive }?.let { return it }
+        val app = context.applicationContext
+        return viewModelScope.launch {
+            MediaStoreUtils.updateLibrary(this@LibraryViewModel, app)
+        }.also { scan = it }
+    }
 
     fun setFavorite(id: Long, checked: Boolean, application: Context) {
         // Persist rapid taps in sequence even when the activity rotates mid-write.
