@@ -36,6 +36,7 @@ class ArtistAdapter(
     fragment: Fragment,
     private val artistList: MutableLiveData<List<MediaStoreUtils.Artist>>,
     private val albumArtists: MutableLiveData<List<MediaStoreUtils.Artist>>,
+    private val searchResults: Boolean = false,
 ) : BaseAdapter<MediaStoreUtils.Artist>
     (
     fragment,
@@ -44,7 +45,8 @@ class ArtistAdapter(
     naturalOrderHelper = null,
     initialSortType = Sorter.Type.ByTitleAscending,
     pluralStr = R.plurals.artists,
-    ownsView = true,
+    ownsView = !searchResults,
+    isSubFragment = searchResults,
     defaultLayoutType = LayoutType.ARTIST_LIST,
     isPrivateLayout = true
 ) {
@@ -54,17 +56,19 @@ class ArtistAdapter(
     }
 
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-    var isAlbumArtist = prefs.getBooleanStrict("isDisplayingAlbumArtist", false)
+    var isAlbumArtist = !searchResults && prefs.getBooleanStrict("isDisplayingAlbumArtist", false)
         private set
     override val defaultCover = R.drawable.ic_default_cover_artist
 
     init {
-        liveData = if (isAlbumArtist) albumArtists else artistList
+        if (!searchResults) liveData = if (isAlbumArtist) albumArtists else artistList
     }
 
     override fun onClick(item: MediaStoreUtils.Artist) {
+        val position = if (searchResults) artistList.value?.indexOf(item) ?: -1 else toRawPos(item)
+        if (position < 0) return
         fragment!!.findBaseWrapperFragment()!!.replaceFragment(ArtistSubFragment()) {
-            putInt("Position", toRawPos(item))
+            putInt("Position", position)
             putInt(
                 "Item",
                 if (isAlbumArtist)

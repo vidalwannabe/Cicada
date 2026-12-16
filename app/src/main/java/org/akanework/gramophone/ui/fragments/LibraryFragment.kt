@@ -75,7 +75,7 @@ class LibraryFragment : BaseFragment(null), Observer<List<PlaylistWithMediaItem>
 
         libraryCategoryAdapter = LibraryCategoryAdapter(requireContext(), this)
         libraryHomeAdapter = LibraryHomeAdapter(this, requireContext())
-        recentlyAddedHeaderAdapter = HeaderAdapter(R.layout.recently_added)
+        recentlyAddedHeaderAdapter = HeaderAdapter(R.string.recently_added)
         libraryConcatAdapter = ConcatAdapter(libraryCategoryAdapter, recentlyAddedHeaderAdapter, libraryHomeAdapter)
 
         appBarLayout = rootView.findViewById(R.id.appbarlayout)

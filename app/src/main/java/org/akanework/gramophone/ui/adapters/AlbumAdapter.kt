@@ -83,12 +83,11 @@ class AlbumAdapter(
     }
 
     override fun onClick(item: MediaStoreUtils.Album) {
+        val position = if (ownsView) toRawPos(item)
+            else libraryViewModel.albumItemList.value?.indexOf(item) ?: -1
+        if (position < 0) return
         fragment!!.findBaseWrapperFragment()!!.replaceFragment(GeneralSubFragment()) {
-            putInt("Position", item.let {
-                if (ownsView) toRawPos(it) else {
-                    libraryViewModel.albumItemList.value!!.indexOf(it)
-                }
-            })
+            putInt("Position", position)
             putInt("Item", R.id.album)
         }
     }
