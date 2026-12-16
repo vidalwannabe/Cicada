@@ -51,4 +51,4 @@ def main(revision):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "d25967f")
+    main(sys.argv[1] if len(sys.argv) > 1 else "22b64a8e622f")

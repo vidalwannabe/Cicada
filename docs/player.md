@@ -21,7 +21,7 @@ FullBottomSheet coordinates the current panels and gestures. The library uses Li
 
 ## Regression checks
 
-Run `python3 tools/check_player_layouts.py` to compare the original XML trees against the shared layouts. This checks the structural refactor against commit d25967f. Change the reference when intentionally redesigning. The comparison does not render pixels.
+Run `python3 tools/check_player_layouts.py` to compare the original XML trees against the shared layouts. This checks the structural refactor against commit 22b64a8e622f. Change the reference when intentionally redesigning. The comparison does not render pixels.
 
 Unit tests cover queue order, selection, library sorting, timestamp boundaries, overlapping voices and progress. The local release entry point is `./build.sh`. The gallery is debug-only.
 
