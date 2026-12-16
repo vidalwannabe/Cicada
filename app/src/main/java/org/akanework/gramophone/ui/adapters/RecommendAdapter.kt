@@ -5,22 +5,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
-import coil3.load
-import coil3.request.error
-import coil3.request.placeholder
 import org.akanework.gramophone.R
-import org.akanework.gramophone.logic.ui.coolCrossfade
 import org.akanework.gramophone.ui.MainActivity
 
 class RecommendAdapter(
     private val mainActivity: MainActivity
 ) : RecyclerView.Adapter<RecommendAdapter.ViewHolder>() {
-
-    private val defaultCover: Int = R.drawable.ic_default_cover
 
     val mediaItemList: MutableList<MediaItem> = mutableListOf()
 
@@ -28,6 +21,7 @@ class RecommendAdapter(
         val coverImageView: ImageView = view.findViewById(R.id.cover)
         val titleTextView: TextView = view.findViewById(R.id.title)
         val subtitleTextView: TextView = view.findViewById(R.id.subtitle)
+        internal val card = MediaCardBinding(coverImageView, titleTextView, subtitleTextView)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
@@ -38,20 +32,10 @@ class RecommendAdapter(
     override fun getItemCount(): Int = mediaItemList.size
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.coverImageView.load(mediaItemList[position].mediaMetadata.artworkUri) {
-            coolCrossfade(true)
-            placeholder(defaultCover)
-            error(defaultCover)
-        }
-        holder.titleTextView.text = mediaItemList[position].mediaMetadata.title
-        holder.subtitleTextView.text = mediaItemList[position].mediaMetadata.artist
+        val metadata = mediaItemList[position].mediaMetadata
+        holder.card.bind(metadata.title, metadata.artworkUri) { metadata.artist }
         holder.itemView.setOnClickListener {
-            val mediaController = mainActivity.getPlayer()
-            mediaController?.apply {
-                setMediaItems(mediaItemList, position, C.TIME_UNSET)
-                prepare()
-                play()
-            }
+            mainActivity.playback.playFrom(mediaItemList, holder.bindingAdapterPosition)
         }
     }
 

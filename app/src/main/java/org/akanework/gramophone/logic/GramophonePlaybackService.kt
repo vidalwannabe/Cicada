@@ -532,6 +532,8 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
                 lrc.add(0, MediaStoreUtils.Lyric())
             }
             CoroutineScope(Dispatchers.Main).launch {
+                // Parsing may finish after the user has skipped to another track.
+                if (controller?.currentMediaItem?.mediaId != mediaItem?.mediaId) return@launch
                 mediaSession?.let {
                     lyrics = lrc
                     it.broadcastCustomCommand(

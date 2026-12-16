@@ -24,8 +24,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.edit
-import androidx.media3.common.C
-import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
@@ -34,7 +32,6 @@ import org.akanework.gramophone.logic.ui.CustomSmoothScroller
 import org.akanework.gramophone.logic.ui.ItemHeightHelper
 import org.akanework.gramophone.logic.ui.MyRecyclerView
 import org.akanework.gramophone.logic.utils.FileOpUtils
-import kotlin.random.Random
 
 open class BaseDecorAdapter<T : BaseAdapter<*>>(
     protected val adapter: T,
@@ -165,32 +162,10 @@ open class BaseDecorAdapter<T : BaseAdapter<*>>(
             popupMenu.show()
         }
         holder.playAll.setOnClickListener {
-            if (adapter is SongAdapter) {
-                val mediaController = adapter.getActivity().getPlayer()
-                val songList = adapter.getSongList()
-                mediaController?.apply {
-                    shuffleModeEnabled = false
-                    repeatMode = REPEAT_MODE_OFF
-                    setMediaItems(songList, 0, C.TIME_UNSET)
-                    if (songList.isNotEmpty()) {
-                        prepare()
-                        play()
-                    }
-                }
-            }
+            if (adapter is SongAdapter) adapter.playAll(shuffle = false)
         }
         holder.shuffleAll.setOnClickListener {
-            if (adapter is SongAdapter) {
-                val list = adapter.getSongList()
-                val controller = adapter.getActivity().getPlayer()
-                controller?.shuffleModeEnabled = true
-                list.takeIf { it.isNotEmpty() }?.also {
-                    controller?.setMediaItems(it)
-                    controller?.seekToDefaultPosition(Random.nextInt(0, it.size))
-                    controller?.prepare()
-                    controller?.play()
-                } ?: controller?.setMediaItems(listOf())
-            }
+            if (adapter is SongAdapter) adapter.playAll(shuffle = true)
         }
     }
 

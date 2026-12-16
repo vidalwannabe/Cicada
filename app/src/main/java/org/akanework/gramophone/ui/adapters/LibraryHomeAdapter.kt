@@ -13,13 +13,10 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil3.load
-import coil3.request.error
-import coil3.request.placeholder
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.dpToPx
 import org.akanework.gramophone.logic.findBaseWrapperFragment
 import org.akanework.gramophone.logic.ui.CenteredImageSpan
-import org.akanework.gramophone.logic.ui.coolCrossfade
 import org.akanework.gramophone.logic.utils.MediaStoreUtils
 import org.akanework.gramophone.ui.fragments.BaseFragment
 import org.akanework.gramophone.ui.fragments.GeneralSubFragment
@@ -33,14 +30,13 @@ class LibraryHomeAdapter(
 
     private val innerAlbumClass: MutableList<MediaStoreUtils.Album> = mutableListOf()
 
-    private val defaultCover: Int = R.drawable.ic_default_cover
-
     private val imageSize = 16.dpToPx(context)
 
     inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val cover: ImageView = view.findViewById(R.id.cover)
         val title: TextView = view.findViewById(R.id.title)
         val artist: TextView = view.findViewById(R.id.artist)
+        internal val card = MediaCardBinding(cover, title, artist)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -74,13 +70,9 @@ class LibraryHomeAdapter(
         } else {
             Log.d("TAG", "Normal item.")
             val album = innerAlbumClass[position]
-            holder.cover.load(album.cover) {
-                coolCrossfade(true)
-                placeholder(defaultCover)
-                error(defaultCover)
+            holder.card.bind(album.title, album.cover) {
+                album.artist ?: context.getString(R.string.unknown_artist)
             }
-            holder.title.text = album.title
-            holder.artist.text = album.artist ?: context.getString(R.string.unknown_artist)
             holder.itemView.setOnClickListener {
                 fragment.findBaseWrapperFragment()?.replaceFragment(GeneralSubFragment()) {
                     putInt("Position", position)

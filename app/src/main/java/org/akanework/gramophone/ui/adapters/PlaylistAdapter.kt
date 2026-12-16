@@ -76,11 +76,7 @@ class PlaylistAdapter(
         popupMenu.setOnMenuItemClickListener { it1 ->
             when (it1.itemId) {
                 R.id.play_next -> {
-                    val mediaController = mainActivity.getPlayer()
-                    mediaController?.addMediaItems(
-                        mediaController.currentMediaItemIndex + 1,
-                        item.songList,
-                    )
+                    mainActivity.playback.enqueueNext(item.songList)
                     true
                 }
 
