@@ -83,11 +83,8 @@ class AdapterFragment : BaseFragment(null) {
     }
 
     override fun onDestroyView() {
+        recyclerView.adapter = null
         super.onDestroyView()
-        // TODO is this really needed? if yes, move it to MyRecyclerView to make it global
-        adapter.concatAdapter.adapters.forEach {
-            it.onDetachedFromRecyclerView(recyclerView)
-        }
     }
 
     abstract class BaseInterface<T : RecyclerView.ViewHolder>

@@ -44,7 +44,6 @@ import androidx.recyclerview.widget.RecyclerView
 import coil3.dispose
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.divider.MaterialDivider
-import kotlinx.coroutines.sync.Semaphore
 import me.zhanghai.android.fastscroll.PopupTextProvider
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.getStringStrict
@@ -135,11 +134,12 @@ abstract class BaseAdapter<T>(
     private val handler = Handler(Looper.getMainLooper())
     private var bgHandlerThread: HandlerThread? = null
     private var bgHandler: Handler? = null
-    private val rawList = ArrayList<T>(liveData?.value?.size ?: 0)
+    private var rawList: List<T> = emptyList()
+    private var submittedList: List<T> = emptyList()
+    private var updateVersion = 0L
     protected val list = ArrayList<T>(liveData?.value?.size ?: 0)
     private var comparator: Sorter.HintedComparator<T>? = null
     private var layoutManager: RecyclerView.LayoutManager? = null
-    private var listLock = Semaphore(1)
     protected var recyclerView: MyRecyclerView? = null
         private set
 
@@ -274,8 +274,10 @@ abstract class BaseAdapter<T>(
             recyclerView.layoutManager = null
         }
         liveData?.removeObserver(this)
+        updateVersion++
+        bgHandler?.removeCallbacksAndMessages(null)
         bgHandler = null
-        bgHandlerThread!!.quitSafely()
+        bgHandlerThread?.quitSafely()
         bgHandlerThread = null
     }
 
@@ -312,58 +314,46 @@ abstract class BaseAdapter<T>(
     }
 
     @SuppressLint("NotifyDataSetChanged")
-    private fun sort(srcList: List<T>? = null, canDiff: Boolean): () -> () -> Unit {
-        // Ensure rawList is only accessed on UI thread
-        // and ensure calls to this method go in order
-        // to prevent funny IndexOutOfBoundsException crashes
-        val newList = ArrayList(srcList ?: rawList)
-        val requestedOrder = sortType
-        val requestedComparator = comparator
-        if (!listLock.tryAcquire()) {
-            throw IllegalStateException("listLock already held, add now = true to the caller")
-        }
-        return {
-            try {
-                newList.orderForLibrary(requestedOrder, requestedComparator, ::isPinned)
-                val diff = if (((list.isNotEmpty() && newList.isNotEmpty()) || allowDiffUtils) && canDiff)
-                    DiffUtil.calculateDiff(SongDiffCallback(list, newList)) else null
-                val oldCount = list.size
-                val newCount = newList.size
-                {
-                    try {
-                        if (srcList != null) {
-                            rawList.clear()
-                            rawList.addAll(srcList)
-                        }
-                        list.clear()
-                        list.addAll(newList)
-                        if (diff != null)
-                            diff.dispatchUpdatesTo(this)
-                        else {
-                            calculateGridSizeIfNeeded()
-                            notifyDataSetChanged()
-                        }
-                        if (oldCount != newCount) decorAdapter.updateSongCounter()
-                    } finally {
-                        listLock.release()
-                    }
+    fun updateList(newList: List<T>? = null, now: Boolean, canDiff: Boolean) {
+        // Capture both sides on the UI thread. A sort change during a refresh must
+        // operate on the newest submitted data, not the rows still on screen.
+        if (newList != null) submittedList = newList.toList()
+        val source = submittedList
+        val version = ++updateVersion
+        val order = sortType
+        val ordering = comparator
+        val previous = if (canDiff && (allowDiffUtils || (list.isNotEmpty() && source.isNotEmpty()))) {
+            list.toList()
+        } else null
+
+        fun calculate(): () -> Unit {
+            val sorted = ArrayList(source)
+            sorted.orderForLibrary(order, ordering, ::isPinned)
+            val diff = previous?.let { DiffUtil.calculateDiff(SongDiffCallback(it, sorted)) }
+            return applyUpdate@{
+                if (version != updateVersion) return@applyUpdate
+                val countChanged = list.size != sorted.size
+                rawList = source
+                list.clear()
+                list.addAll(sorted)
+                if (diff != null) {
+                    diff.dispatchUpdatesTo(this)
+                } else {
+                    calculateGridSizeIfNeeded()
+                    notifyDataSetChanged()
                 }
-            } catch (e: Exception) {
-                listLock.release()
-                throw e
+                if (countChanged) decorAdapter.updateSongCounter()
             }
         }
-    }
 
-    fun updateList(newList: List<T>? = null, now: Boolean, canDiff: Boolean) {
-        val doSort = sort(newList, canDiff)
-        if (now || bgHandler == null) doSort()()
-        else {
-            bgHandler!!.post {
-                val apply = doSort()
-                handler.post {
-                    apply()
-                }
+        val worker = bgHandler
+        worker?.removeCallbacksAndMessages(null)
+        if (now || worker == null) {
+            calculate()()
+        } else {
+            worker.post {
+                val applyUpdate = calculate()
+                handler.post { applyUpdate() }
             }
         }
     }

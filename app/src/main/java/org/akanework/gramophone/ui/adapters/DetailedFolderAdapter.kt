@@ -174,13 +174,18 @@ class DetailedFolderAdapter(
 
         override fun getItemCount(): Int = folderList.size
 
+        private var updateVersion = 0L
+
         @SuppressLint("NotifyDataSetChanged")
         fun updateList(newCollection: Collection<MediaStoreUtils.FileNode>, canDiff: Boolean) {
+            val version = ++updateVersion
             val newList = newCollection.toMutableList()
             if (canDiff) {
+                val previous = folderList
                 CoroutineScope(Dispatchers.Default).launch {
-                    val diffResult = DiffUtil.calculateDiff(DiffCallback(folderList, newList))
+                    val diffResult = DiffUtil.calculateDiff(DiffCallback(previous, newList))
                     withContext(Dispatchers.Main) {
+                        if (version != updateVersion) return@withContext
                         folderList = newList
                         diffResult.dispatchUpdatesTo(this@FolderListAdapter)
                     }
