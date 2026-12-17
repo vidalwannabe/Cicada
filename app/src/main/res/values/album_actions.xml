@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_add_favorite">Favorite album</string>
+    <string name="album_remove_favorite">Remove album from favorites</string>
+</resources>

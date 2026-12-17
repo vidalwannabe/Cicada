@@ -1,0 +1,16 @@
+<resources>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_previous">Previous track</string>
+    <string name="player_next">Next track</string>
+    <string name="player_remove">Remove from queue</string>
+    <string name="player_move_up">Move up</string>
+    <string name="player_move_down">Move down</string>
+    <string name="player_more">More options</string>
+    <string name="player_timer">Sleep timer</string>
+    <string name="player_minimize">Minimize player</string>
+    <string name="player_progress">Playback position</string>
+    <string name="player_volume">Volume</string>
+    <string name="player_repeat">Repeat</string>
+    <string name="player_repeat_one">Repeat one</string>
+</resources>

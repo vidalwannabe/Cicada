@@ -1,0 +1,15 @@
+<resources>
+    <string name="player_queue">Play Queue</string>
+    <string name="player_stop_timer">Turn Off Timer</string>
+    <string name="search_no_results">No results for “%1$s”</string>
+    <string name="search_clear">Clear search</string>
+    <string name="library_no_songs">No songs yet</string>
+    <string name="library_permission">Allow access to music and audio to see your library.</string>
+    <string name="library_permission_button">Open app settings</string>
+    <string name="audio_restart">Changes to output quality take effect the next time the audio service starts.</string>
+    <string name="navigate_back">Back</string>
+    <string name="queue_removed">Removed from queue</string>
+    <string name="queue_undo">Undo</string>
+    <string name="playback_unavailable">Unable to play this track</string>
+    <string name="playback_retry">Retry</string>
+</resources>

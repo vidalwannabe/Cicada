@@ -1,0 +1,15 @@
+<resources>
+    <string name="player_pause">Pausar</string>
+    <string name="player_previous">Faixa anterior</string>
+    <string name="player_next">Próxima faixa</string>
+    <string name="player_remove">Remover da fila</string>
+    <string name="player_move_up">Mover para cima</string>
+    <string name="player_move_down">Mover para baixo</string>
+    <string name="player_more">Mais opções</string>
+    <string name="player_timer">Temporizador</string>
+    <string name="player_minimize">Minimizar player</string>
+    <string name="player_progress">Posição da reprodução</string>
+    <string name="player_volume">Volume</string>
+    <string name="player_repeat">Repetir</string>
+    <string name="player_repeat_one">Repetir uma faixa</string>
+</resources>

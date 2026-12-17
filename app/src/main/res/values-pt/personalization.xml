@@ -1,0 +1,37 @@
+<resources>
+    <string name="home_picks">Sugestões destacadas para você</string>
+    <string name="home_made_for_you">Feito para você</string>
+    <string name="home_album_pick">Álbum em destaque</string>
+    <string name="listen_again">Ouça novamente</string>
+    <string name="mix_rotation">Mix em alta rotação</string>
+    <string name="mix_favorites">Mix de favoritas</string>
+    <string name="mix_discover">Mix de descobertas</string>
+    <string name="mix_new">Mix de novidades</string>
+    <string name="lb_title">ListenBrainz</string>
+    <string name="lb_summary">Perfil, histórico e recomendações</string>
+    <string name="lb_enabled">Usar ListenBrainz no Início</string>
+    <string name="lb_user">Usuário do ListenBrainz</string>
+    <string name="lb_connect">Conectar perfil</string>
+    <string name="lb_refresh">Atualizar agora</string>
+    <string name="lb_disconnect">Desconectar e apagar dados</string>
+    <string name="lb_intro">Usa seu perfil público para mostrar reproduções recentes, destaques e recomendações que correspondem a arquivos neste dispositivo. O Cicada não envia reproduções nem sua biblioteca.</string>
+    <string name="lb_missing">Perfil não encontrado. Confira seu nome de usuário.</string>
+    <string name="lb_error">Não foi possível acessar o ListenBrainz. Tente novamente mais tarde.</string>
+    <string name="lb_verify">O ListenBrainz pediu verificação de navegador. Tente mais tarde ou em outra rede.</string>
+    <string name="lb_partial">Não foi possível atualizar algumas seções do ListenBrainz.</string>
+    <string name="lb_empty">O ListenBrainz ainda não retornou sugestões personalizadas. As reproduções recentes podem aparecer antes das estatísticas e dos mixes.</string>
+    <string name="lb_updated">Última atualização em %1$s</string>
+    <string name="lb_counts">%1$d reproduções recentes · %2$d faixas recomendadas antes do filtro da biblioteca</string>
+    <string name="lb_local">O Início usa seus favoritos e o histórico local.</string>
+    <string name="lb_daily">Daily Jams</string>
+    <string name="lb_weekly">Weekly Jams</string>
+    <string name="lb_explore">Weekly Exploration</string>
+    <string name="lb_top">Músicas mais ouvidas</string>
+    <string name="lb_albums">Álbuns mais ouvidos</string>
+    <string name="lb_artists">Artistas mais ouvidos</string>
+    <string name="lb_songs">Sugestões do ListenBrainz</string>
+    <string name="lb_nomatch">Ainda não há recomendações do ListenBrainz que correspondam à biblioteca.</string>
+    <string name="lb_loading">Atualizando ListenBrainz…</string>
+    <string name="lb_recent_tracks">Músicas ouvidas recentemente</string>
+    <string name="lb_waiting">O ListenBrainz ainda não retornou mixes ou sugestões para você.</string>
+</resources>

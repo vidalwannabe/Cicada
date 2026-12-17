@@ -1,0 +1,9 @@
+<resources>
+    <string name="tag_separators">Tag Separators</string>
+    <string name="tag_summary">Genres, artists and album artists</string>
+    <string name="tag_genre_example">Pop, Rock; Jazz</string>
+    <string name="tag_artist_example">Ana, Leo &amp; Sam</string>
+    <string name="tag_custom">Custom separator</string>
+    <string name="tag_apply">Apply to library</string>
+    <string name="tag_explanation">Choose one or more separators per field. The artist rule also applies to album artists. Leave all options empty to keep the original tags. Your files stay unchanged.</string>
+</resources>

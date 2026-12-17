@@ -1,0 +1,8 @@
+<resources>
+    <string name="home_add_favorite_track">Adicionar faixa aos favoritos</string>
+    <string name="home_remove_favorite_track">Remover faixa dos favoritos</string>
+    <string name="home_favorites_playlist">Favoritos</string>
+    <string name="home_resume_album">Retomar álbum</string>
+    <string name="playlist_add_favorite">Adicionar lista aos favoritos</string>
+    <string name="playlist_remove_favorite">Remover lista dos favoritos</string>
+</resources>

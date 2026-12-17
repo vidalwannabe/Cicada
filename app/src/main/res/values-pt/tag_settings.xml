@@ -1,0 +1,9 @@
+<resources>
+    <string name="tag_separators">Separadores de tags</string>
+    <string name="tag_summary">Gêneros, artistas e artistas de álbum</string>
+    <string name="tag_genre_example">Pop, Rock; Jazz</string>
+    <string name="tag_artist_example">Ana, Léo &amp; Sam</string>
+    <string name="tag_custom">Separador personalizado</string>
+    <string name="tag_apply">Aplicar à biblioteca</string>
+    <string name="tag_explanation">Escolha um ou mais separadores por campo. A regra de artistas também vale para artistas de álbum. Deixe as opções vazias para manter as tags originais. Seus arquivos não serão alterados.</string>
+</resources>

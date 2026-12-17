@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlist_change_picture">Alterar imagem</string>
+    <string name="playlist_picture_error">Não foi possível guardar a imagem da lista.</string>
+    <string name="playlist_picture_picker_unavailable">Nenhum seletor de arquivos disponível.</string>
+</resources>

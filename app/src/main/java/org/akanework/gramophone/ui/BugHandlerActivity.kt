@@ -19,20 +19,17 @@ package org.akanework.gramophone.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.view.View
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.appbar.MaterialToolbar
 import org.akanework.gramophone.BuildConfig
 import org.akanework.gramophone.R
-import org.akanework.gramophone.logic.enableEdgeToEdgePaddingListener
+import org.akanework.gramophone.ui.compose.CrashReport
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -50,12 +47,8 @@ class BugHandlerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContentView(R.layout.activity_bug_handler)
-        findViewById<View>(R.id.appbarlayout).enableEdgeToEdgePaddingListener()
-        findViewById<MaterialToolbar>(R.id.topAppBar).setNavigationOnClickListener { finish() }
         onBackPressedDispatcher.addCallback { finish() }
 
-        val bugText = findViewById<TextView>(R.id.error)
         val exceptionMessage = intent.getStringExtra("exception_message")
         val threadName = intent.getStringExtra("thread")
         Log.e(TAG, "Error on thread $threadName:\n $exceptionMessage")
@@ -66,7 +59,7 @@ class BugHandlerActivity : AppCompatActivity() {
         val currentDateTime = Calendar.getInstance().time
         val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
         val formattedDateTime = formatter.format(currentDateTime)
-        val gramophoneVersion: String = BuildConfig.MY_VERSION_NAME
+        val gramophoneVersion: String = BuildConfig.VERSION_NAME
 
         val logString = buildString {
             append(getString(R.string.crash_accord_version)).append(':').append(' ')
@@ -85,9 +78,7 @@ class BugHandlerActivity : AppCompatActivity() {
             append(exceptionMessage)
         }
 
-        bugText.typeface = Typeface.MONOSPACE
-        bugText.text = logString
-        bugText.enableEdgeToEdgePaddingListener()
+        setContent { CrashReport(logString, ::finish) }
 
         // Make our life easier by copying the log to clipboard
         val clipboard: ClipboardManager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager

@@ -1,0 +1,8 @@
+<resources>
+    <string name="home_add_favorite_track">Add track to favorites</string>
+    <string name="home_remove_favorite_track">Remove track from favorites</string>
+    <string name="home_favorites_playlist">Favorites</string>
+    <string name="home_resume_album">Resume album</string>
+    <string name="playlist_add_favorite">Favorite playlist</string>
+    <string name="playlist_remove_favorite">Remove playlist from favorites</string>
+</resources>

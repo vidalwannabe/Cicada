@@ -40,6 +40,19 @@ import org.akanework.gramophone.logic.utils.RecommendationFactory
 class LibraryViewModel : ViewModel() {
     val indexing = MutableLiveData<Int?>()
 
+    private var refresh: kotlinx.coroutines.Job? = null
+
+    fun refreshLibrary(context: Context, then: (() -> Unit)?) {
+        val app = context.applicationContext
+        val previous = refresh
+        refresh = viewModelScope.launch {
+            // Serialize cache access so a slower scan cannot replace a newer one.
+            previous?.join()
+            MediaStoreUtils.updateLibraryWithInCoroutine(this@LibraryViewModel, app) {}
+            then?.invoke()
+        }
+    }
+
     fun indexInitially(context: Context) {
         if (indexing.value != null || mediaItemList.value != null) return
         val app = context.applicationContext
@@ -70,6 +83,12 @@ class LibraryViewModel : ViewModel() {
     val recommendList: MutableLiveData<RecommendationFactory.RecommendList> = MutableLiveData()
     var privatePlaylistId: Long = 0
     private val favoriteWrites = Mutex()
+
+    fun addFavorites(ids: Set<Long>, application: Context, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            done(favoriteWrites.withLock { DatabaseUtils.addFavorites(ids, this@LibraryViewModel, application) })
+        }
+    }
 
     fun setFavorite(id: Long, checked: Boolean, application: Context) {
         // Persist rapid taps in sequence even when the activity rotates mid-write.

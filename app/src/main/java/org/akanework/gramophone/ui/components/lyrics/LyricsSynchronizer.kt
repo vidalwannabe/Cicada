@@ -12,6 +12,19 @@ internal object LyricsSynchronizer {
         }
     }
 
+    // During an instrumental break keep the next verse in view without highlighting it.
+    fun scrollTarget(lines: List<Lyric>, active: List<Int>, positionMs: Long, requested: Int): Int? {
+        fun lead(index: Int) = lines[index].let {
+            it.content.isNotBlank() && it.startTimestamp != null &&
+                it.label != org.akanework.gramophone.logic.utils.LrcUtils.Label.Background
+        }
+        val candidates = active.filter(::lead)
+        return focus(candidates, requested.takeIf { it in candidates } ?: -1)
+            ?: lines.indices.firstOrNull { lead(it) && lines[it].startTimestamp!! > positionMs }
+            ?: lines.indices.lastOrNull(::lead)
+            ?: active.firstOrNull()
+    }
+
     /** After a tap, don't scroll back to an earlier overlapping line. */
     fun focus(active: List<Int>, firstAllowed: Int): Int? =
         if (active.size > 1) active.firstOrNull { it >= firstAllowed }

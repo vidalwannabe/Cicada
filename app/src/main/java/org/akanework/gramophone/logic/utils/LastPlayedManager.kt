@@ -45,6 +45,8 @@ class LastPlayedManager(context: Context,
 
     companion object {
         private const val TAG = "LastPlayedManager"
+        // Keep snapshots in order even when a large queue is followed by a short one.
+        private val storage = Dispatchers.IO.limitedParallelism(1)
     }
 
     var allowSavingState = true
@@ -82,7 +84,7 @@ class LastPlayedManager(context: Context,
         val playbackParameters = controller.playbackParameters
         val persistent = controller.shufflePersistent
         val ended = controller.playbackState == Player.STATE_ENDED
-        CoroutineScope(Dispatchers.Default).launch {
+        CoroutineScope(storage).launch {
             if (BuildConfig.DEBUG) {
                 Log.d(TAG, "saving playlist (${data.mediaItems.size} items, repeat $repeatMode, " +
                         "shuffle $shuffleModeEnabled, ended $ended)...")
@@ -118,8 +120,11 @@ class LastPlayedManager(context: Context,
                     b.writeStringSafe(it.mediaMetadata.extras?.getString("Author"))
                     b.writeInt(it.mediaMetadata.extras?.getInt("CdTrackNumber"))
                     b.writeLong(it.mediaMetadata.extras?.getLong("Duration"))
-                    b.writeStringUnsafe(it.mediaMetadata.extras?.getString("Path"))
+                    val path = it.mediaMetadata.extras?.getString("Path")
+                    val escapedPath = path?.takeIf { value -> ':' in value }
+                    b.writeStringUnsafe(if (escapedPath == null) path else null)
                     b.writeLong(it.mediaMetadata.extras?.getLong("ModifiedDate"))
+                    if (escapedPath != null) b.writeStringSafe(escapedPath)
                     b.toString()
                 })
             prefs.edit {
@@ -142,7 +147,7 @@ class LastPlayedManager(context: Context,
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "decoding playlist...")
         }
-        CoroutineScope(Dispatchers.Default).launch {
+        CoroutineScope(storage).launch {
             val seed = try {
                 CircularShuffleOrder.Persistent.deserialize(prefs.getString("shuffle_persist", null))
             } catch (e: Exception) {
@@ -196,8 +201,9 @@ class LastPlayedManager(context: Context,
                             val author = b.readStringSafe()
                             val cdTrackNumber = b.readInt()
                             val duration = b.readLong()
-                            val path = b.readStringUnsafe()
+                            val legacyPath = b.readStringUnsafe()
                             val modifiedDate = b.readLong()
+                            val path = legacyPath ?: b.readStringSafe()
                             MediaItem.Builder()
                                 .setUri(uri)
                                 .setMediaId(mediaId!!)

@@ -1,0 +1,12 @@
+<resources>
+    <string name="select_songs">Selecionar</string>
+    <string name="select_all_songs">Todas</string>
+    <string name="clear_song_selection">Desmarcar</string>
+    <string name="cancel_song_selection">Cancelar</string>
+    <string name="favorite_selection">Favoritar todas</string>
+    <string name="favorites_saved">Adicionadas aos Favoritos</string>
+    <string name="favorites_failed">Não foi possível salvar os favoritos</string>
+    <string name="selection_queued">Adicionadas à fila</string>
+    <string name="selected_count">%1$d marcadas</string>
+    <string name="one_song_selected">1 marcada</string>
+</resources>

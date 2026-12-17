@@ -2,16 +2,16 @@
     <color name="contrast_themeColor">#FA2D48</color>
     <color name="contrast_colorOnSurface">#FFFFFF</color>
     <color name="contrast_colorBackground">#000000</color>
-    <color name="contrast_colorBackgroundElevated">#0C0C0C</color>
-    <color name="contrast_colorBackgroundBottomNav">@color/contrast_colorBackgroundElevated</color>
-    <color name="contrast_colorBackgroundContainer">#191919</color>
+    <color name="contrast_colorBackgroundElevated">#1C1C1E</color>
+    <color name="contrast_colorBackgroundBottomNav">#101012</color>
+    <color name="contrast_colorBackgroundContainer">#29292C</color>
     <color name="contrast_colorOnSurfaceFainted">#80FFFFFF</color>
     <color name="contrast_colorOnSurfaceSecondary">#B3FFFFFF</color>
     <color name="contrast_colorOutline">#0DFFFFFF</color>
     <color name="contrast_blendOverlayColor">#66000000</color>
 
     <color name="contrast_listBackground">@color/contrast_colorBackground</color>
-    <color name="contrast_cardBackground">#141416</color>
+    <color name="contrast_cardBackground">#1C1C1E</color>
     <color name="contrast_listButtonTint">#424245</color>
 
     <!-- Fallback -->

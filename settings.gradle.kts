@@ -24,4 +24,4 @@ plugins {
 }
 
 rootProject.name = "Cicada"
-include(":app", ":recyclerview")
+include(":app")

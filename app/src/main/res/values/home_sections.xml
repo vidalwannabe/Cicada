@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_recently_played">Recently Played</string>
+    <string name="home_where_youve_been">Where You\'ve Been</string>
+    <string name="home_songs_you_might_like">Songs You Might Like</string>
+    <string name="home_unfinished_business">Unfinished Business</string>
+    <string name="home_heavy_rotation">Heavy Rotation</string>
+    <string name="home_artist_spotlight">Artist Spotlight</string>
+    <string name="home_albums_you_love">Albums You Love</string>
+    <string name="home_new_releases">New Releases</string>
+    <string name="home_recently_added">Recently Added</string>
+    <string name="home_new_faces">New Faces</string>
+    <string name="home_rediscover">Rediscover</string>
+</resources>

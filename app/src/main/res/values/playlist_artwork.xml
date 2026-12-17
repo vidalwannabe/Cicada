@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlist_change_picture">Change Picture</string>
+    <string name="playlist_picture_error">Couldn’t save the playlist picture.</string>
+    <string name="playlist_picture_picker_unavailable">No file picker is available.</string>
+</resources>

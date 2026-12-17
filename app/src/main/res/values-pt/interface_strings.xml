@@ -1,0 +1,23 @@
+<resources>
+    <string name="player_queue">Fila de reprodução</string>
+    <string name="player_stop_timer">Desativar temporizador</string>
+    <string name="search_no_results">Nenhum resultado para “%1$s”</string>
+    <string name="search_clear">Limpar busca</string>
+    <string name="library_no_songs">Nenhuma música ainda</string>
+    <string name="library_permission">Permita o acesso a músicas e áudio para ver sua biblioteca.</string>
+    <string name="library_permission_button">Abrir configurações do app</string>
+    <string name="audio_restart">As mudanças na qualidade de saída entram em vigor na próxima inicialização do serviço de áudio.</string>
+    <string name="home">Início</string>
+    <string name="library">Biblioteca</string>
+    <string name="settings_trim_lyrics">Remover espaços no início e no fim dos versos</string>
+    <string name="navigate_back">Voltar</string>
+    <string name="queue_removed">Removida da fila</string>
+    <string name="queue_undo">Desfazer</string>
+    <string name="deny_images">Desative a permissão para fotos e vídeos</string>
+    <string name="grant_images">Permita o acesso a fotos e vídeos</string>
+    <string name="song_artist_album">Música, artista, álbum…</string>
+    <string name="manuscript">Manuscrito</string>
+    <string name="lossless">Sem perdas</string>
+    <string name="playback_unavailable">Não foi possível reproduzir a faixa</string>
+    <string name="playback_retry">Tentar de novo</string>
+</resources>

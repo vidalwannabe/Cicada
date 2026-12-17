@@ -21,6 +21,12 @@ interface MediaItemDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun addMediaItem(mediaItem: MediaItem)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun addMediaItems(items: List<MediaItem>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun addMemberships(items: List<PlaylistMediaItemCrossRef>)
+
     /**
      * Delete song.
      */

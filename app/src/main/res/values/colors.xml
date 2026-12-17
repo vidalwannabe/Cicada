@@ -17,9 +17,9 @@
     <color name="contrast_themeColorFixed">#FA233B</color>
     <color name="contrast_listButtonTint">#DCDCDD</color>
 
-    <color name="contrast_lyric_defaultColor">#24FFFFFF</color>
+    <color name="contrast_lyric_defaultColor">#85FFFFFF</color>
     <color name="contrast_lyric_highlightColor">#FFFFFFFF</color>
-    <color name="contrast_lyric_highlightTranslationColor">#66FFFFFF</color>
+    <color name="contrast_lyric_highlightTranslationColor">#D9FFFFFF</color>
 
     <color name="contrast_primaryOverlayShadeColor">#73FFFFFF</color>
     <color name="contrast_primaryOverlayColor">#BFFFFFFF</color>

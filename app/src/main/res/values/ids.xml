@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="album" />
+    <item type="id" name="artist" />
+    <item type="id" name="details" />
+    <item type="id" name="genres" />
+</resources>

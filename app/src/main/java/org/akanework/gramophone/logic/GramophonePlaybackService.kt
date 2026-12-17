@@ -63,7 +63,6 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
-import androidx.preference.PreferenceManager
 import coil3.BitmapImage
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -135,9 +134,11 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     private val lyricsScope = MainScope()
     private var lyricsJob: Job? = null
     private var lyricsMediaId: String? = null
-    private val lyricsPreferences = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == LocalLyrics.FOLDER || key == "trim_lyrics") {
-            loadLyrics(controller?.currentMediaItem)
+    private val playbackPreferences = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            LocalLyrics.FOLDER, "trim_lyrics" -> loadLyrics(controller?.currentMediaItem)
+            "skip_silence" -> endedWorkaroundPlayer?.exoPlayer?.skipSilenceEnabled =
+                prefs.getBooleanStrict("skip_silence", false)
         }
     }
     private lateinit var prefs: SharedPreferences
@@ -157,18 +158,17 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
             customCommands[0]
 
     private val timer: Runnable = Runnable {
-        controller!!.pause()
+        controller?.pause()
         timerDuration = 0
     }
 
-    private var timerDuration = 0
+    private var timerDeadline = 0L
+    private var timerDuration: Int
+        get() = (timerDeadline - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L).toInt()
         set(value) {
-            field = value
-            if (value > 0) {
-                handler.postDelayed(timer, value.toLong())
-            } else {
-                handler.removeCallbacks(timer)
-            }
+            handler.removeCallbacks(timer)
+            timerDeadline = android.os.SystemClock.elapsedRealtime() + value.coerceAtLeast(0)
+            if (value > 0) handler.postDelayed(timer, value.toLong())
             mediaSession!!.broadcastCustomCommand(
                 SessionCommand(SERVICE_TIMER_CHANGED, Bundle.EMPTY),
                 Bundle.EMPTY
@@ -189,7 +189,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         playCounts = PlayCounts(this, handler)
         super.onCreate()
         nm = NotificationManagerCompat.from(this)
-        prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        prefs = appPreferences()
         setListener(this)
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply {
@@ -375,7 +375,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         }
         onShuffleModeEnabledChanged(controller!!.shuffleModeEnabled) // refresh custom commands
         controller!!.addListener(this)
-        prefs.registerOnSharedPreferenceChangeListener(lyricsPreferences)
+        prefs.registerOnSharedPreferenceChangeListener(playbackPreferences)
         registerReceiver(
             headSetReceiver,
             IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
@@ -385,8 +385,9 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     // When destroying, we should release server side player
     // alongside with the mediaSession.
     override fun onDestroy() {
+        handler.removeCallbacks(timer)
         playCounts.pause()
-        prefs.unregisterOnSharedPreferenceChangeListener(lyricsPreferences)
+        prefs.unregisterOnSharedPreferenceChangeListener(playbackPreferences)
         lyricsScope.cancel()
         instanceForWidgetAndLyricsOnly = null
         // Important: this must happen before sending stop() as that changes state ENDED -> IDLE
@@ -561,7 +562,6 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
             val tracks = controller?.currentTracks ?: return@launch
             val result = local ?: withContext(Dispatchers.Default) { embeddedLyrics(tracks, trim) }
             if (controller?.currentMediaItem?.mediaId != item.mediaId) return@launch
-            result?.add(0, MediaStoreUtils.Lyric())
             lyrics = result
             mediaSession?.broadcastCustomCommand(
                 SessionCommand(SERVICE_GET_LYRICS, Bundle.EMPTY), Bundle.EMPTY
@@ -578,12 +578,9 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         loadLyrics(mediaItem)
-        lastPlayedManager.save()
     }
 
-    override fun onIsPlayingChanged(isPlaying: Boolean) {
-        lastPlayedManager.save()
-    }
+    private var queueChanged = false
 
     override fun onEvents(player: Player, events: Player.Events) {
         super.onEvents(player, events)
@@ -598,19 +595,29 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
             applyShuffleSeed(false) { c -> { CircularShuffleOrder(
                 it, c, controller!!.mediaItemCount, Random.nextLong()) } }
         }
+
+        // A seek while paused and edits to upcoming songs don't trigger isPlaying changes.
+        // Save once per batch, after the shuffle order has been updated.
+        if (queueChanged || events.containsAny(
+                Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_REPEAT_MODE_CHANGED,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED
+            )
+        ) {
+            queueChanged = false
+            lastPlayedManager.save()
+        }
     }
 
     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
         super.onShuffleModeEnabledChanged(shuffleModeEnabled)
         mediaSession!!.setCustomLayout(ImmutableList.of(getRepeatCommand(), getShufflingCommand()))
-        if (needsMissingOnDestroyCallWorkarounds()) {
-            handler.post { lastPlayedManager.save() }
-        }
     }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
         super.onTimelineChanged(timeline, reason)
         if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+            queueChanged = true
             shuffleFactory?.let {
                 applyShuffleSeed(false, it)
                 shuffleFactory = null
@@ -621,9 +628,6 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     override fun onRepeatModeChanged(repeatMode: Int) {
         super.onRepeatModeChanged(repeatMode)
         mediaSession!!.setCustomLayout(ImmutableList.of(getRepeatCommand(), getShufflingCommand()))
-        if (needsMissingOnDestroyCallWorkarounds()) {
-            handler.post { lastPlayedManager.save() }
-        }
     }
 
     @SuppressLint("MissingPermission", "NotificationPermission") // only used on S/S_V2

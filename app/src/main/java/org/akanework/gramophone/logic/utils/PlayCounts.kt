@@ -5,17 +5,22 @@ import android.os.Handler
 import android.os.SystemClock
 import androidx.media3.common.Player
 
-/** Count once per playback, using time spent playing so seeks never add listening time. */
+/** Record playback starts and qualify counts using time spent playing. */
 internal class PlayCounts(context: Context, private val handler: Handler) {
     private val counts = preferences(context)
     private var id: String? = null
     private var remaining = 0L
     private var startedAt: Long? = null
+    private var recordedStart = false
 
     private val finish = Runnable {
         startedAt = null
         remaining = 0
-        id?.let { counts.edit().putInt(it, counts.getInt(it, 0) + 1).apply() }
+        id?.let {
+            counts.edit()
+                .putInt(it, counts.getInt(it, 0) + 1)
+                .apply()
+        }
     }
 
     fun onEvents(player: Player, events: Player.Events) {
@@ -25,12 +30,20 @@ internal class PlayCounts(context: Context, private val handler: Handler) {
         if (changed || id == null) {
             val item = player.currentMediaItem
             id = item?.mediaId
+            recordedStart = false
             val duration = item?.mediaMetadata?.extras?.getLong("Duration") ?: 0L
             remaining = if (duration > 0) (duration / 2).coerceIn(1L, 30_000L) else 30_000L
         }
-        if (player.isPlaying && id != null && remaining > 0) {
-            startedAt = SystemClock.elapsedRealtime()
-            handler.postDelayed(finish, remaining)
+        val mediaId = id ?: return
+        if (player.isPlaying) {
+            if (!recordedStart) {
+                counts.edit().putLong(lastPlayedKey(mediaId), System.currentTimeMillis()).apply()
+                recordedStart = true
+            }
+            if (remaining > 0) {
+                startedAt = SystemClock.elapsedRealtime()
+                handler.postDelayed(finish, remaining)
+            }
         }
     }
 
@@ -44,5 +57,10 @@ internal class PlayCounts(context: Context, private val handler: Handler) {
 
     companion object {
         fun preferences(context: Context) = context.getSharedPreferences("play_counts", Context.MODE_PRIVATE)
+
+        fun lastPlayedAt(snapshot: Map<String, *>, mediaId: String): Long =
+            (snapshot[lastPlayedKey(mediaId)] as? Long ?: 0L).coerceAtLeast(0L)
+
+        private fun lastPlayedKey(mediaId: String) = "last_played:$mediaId"
     }
 }

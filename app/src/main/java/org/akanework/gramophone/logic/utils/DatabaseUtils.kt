@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.akanework.gramophone.logic.data.db.AppDatabase
 import org.akanework.gramophone.logic.data.db.entity.MediaItem
+import org.akanework.gramophone.logic.data.db.entity.PlaylistMediaItemCrossRef
 import org.akanework.gramophone.logic.data.db.entity.Playlist
 import org.akanework.gramophone.logic.data.db.entity.PlaylistWithMediaItem
 import org.akanework.gramophone.ui.LibraryViewModel
@@ -47,6 +48,29 @@ object DatabaseUtils {
         }
     }
 
+    suspend fun addFavorites(ids: Set<Long>, model: LibraryViewModel, context: Context): Boolean {
+        val playlistId = model.privatePlaylistId
+        return try {
+            val updated = withContext(Dispatchers.IO) {
+                val database = AppDatabase.getInstance(context)
+                val dao = database.mediaItemDao()
+                database.runInTransaction {
+                    dao.addMediaItems(ids.map(::MediaItem))
+                    dao.addMemberships(ids.map { PlaylistMediaItemCrossRef(playlistId, it) })
+                }
+                database.playlistDao().getPlaylistWithMediaItems(playlistId)
+            }
+            val playlists = model.privatePlaylistList
+            playlists.value = playlists.value?.map {
+                if (it.playlist.playlistId == playlistId) updated else it
+            }
+            true
+        } catch (e: android.database.SQLException) {
+            Log.e("DatabaseUtils", "Failed to save favorites", e)
+            false
+        }
+    }
+
     suspend fun addSongToPlaylist(
         mediaItemId: Long,
         playlistId: Long,
@@ -61,13 +85,12 @@ object DatabaseUtils {
                 mediaItemDao.addMediaItemToPlaylist(playlistId, mediaItemId)
             }
             withContext(Dispatchers.Main) {
-                val targetPlaylist = libraryViewModel.privatePlaylistList.value?.find {
-                    it.playlist.playlistId == playlistId
-                }
-                targetPlaylist?.let {
-                    it.mediaItems.add(MediaItem(mediaItemId))
-                    // Manually trigger LiveData update
-                    libraryViewModel.privatePlaylistList.value = libraryViewModel.privatePlaylistList.value
+                val playlists = libraryViewModel.privatePlaylistList
+                playlists.value = playlists.value?.map { playlist ->
+                    if (playlist.playlist.playlistId == playlistId &&
+                        playlist.mediaItems.none { it.mediaItemId == mediaItemId }) {
+                        playlist.copy(mediaItems = (playlist.mediaItems + MediaItem(mediaItemId)).toMutableList())
+                    } else playlist
                 }
             }
         } catch (e: Exception) {
@@ -88,13 +111,13 @@ object DatabaseUtils {
                 mediaItemDao.removeMediaItemFromPlaylist(playlistId, mediaItemId)
             }
             withContext(Dispatchers.Main) {
-                val targetPlaylist = libraryViewModel.privatePlaylistList.value?.find {
-                    it.playlist.playlistId == playlistId
-                }
-                targetPlaylist?.let {
-                    it.mediaItems.removeIf { mediaItem -> mediaItem.mediaItemId == mediaItemId }
-                    // Manually trigger LiveData update
-                    libraryViewModel.privatePlaylistList.value = libraryViewModel.privatePlaylistList.value
+                val playlists = libraryViewModel.privatePlaylistList
+                playlists.value = playlists.value?.map { playlist ->
+                    if (playlist.playlist.playlistId == playlistId) {
+                        playlist.copy(mediaItems = playlist.mediaItems.filterNot {
+                            it.mediaItemId == mediaItemId
+                        }.toMutableList())
+                    } else playlist
                 }
             }
         } catch (e: Exception) {

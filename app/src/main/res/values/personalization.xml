@@ -1,0 +1,37 @@
+<resources>
+    <string name="home_picks">Top Picks for You</string>
+    <string name="home_made_for_you">Made for You</string>
+    <string name="home_album_pick">Album Pick</string>
+    <string name="listen_again">Listen Again</string>
+    <string name="mix_rotation">Heavy Rotation Mix</string>
+    <string name="mix_favorites">Favorites Mix</string>
+    <string name="mix_discover">Discovery Mix</string>
+    <string name="mix_new">New Music Mix</string>
+    <string name="lb_title">ListenBrainz</string>
+    <string name="lb_summary">Profile, listening history and recommendations</string>
+    <string name="lb_enabled">Use ListenBrainz on Home</string>
+    <string name="lb_user">ListenBrainz username</string>
+    <string name="lb_connect">Connect profile</string>
+    <string name="lb_refresh">Refresh now</string>
+    <string name="lb_disconnect">Disconnect and clear data</string>
+    <string name="lb_intro">Read your public profile to show recent listens, top music and recommendations that match files on this device. Cicada does not send plays or upload your library.</string>
+    <string name="lb_missing">Profile not found. Check your username.</string>
+    <string name="lb_error">Could not reach ListenBrainz. Try again later.</string>
+    <string name="lb_verify">ListenBrainz requested browser verification. Try again later or on another network.</string>
+    <string name="lb_partial">Some ListenBrainz sections could not refresh.</string>
+    <string name="lb_empty">ListenBrainz has not returned personalized suggestions yet. Recent plays can appear before statistics and mixes are ready.</string>
+    <string name="lb_updated">Last update %1$s</string>
+    <string name="lb_counts">%1$d recent listens · %2$d recommended tracks before library matching</string>
+    <string name="lb_local">Home uses your local favorites and playback history.</string>
+    <string name="lb_daily">Daily Jams</string>
+    <string name="lb_weekly">Weekly Jams</string>
+    <string name="lb_explore">Weekly Exploration</string>
+    <string name="lb_top">Most Played Songs</string>
+    <string name="lb_albums">Most Played Albums</string>
+    <string name="lb_artists">Most Played Artists</string>
+    <string name="lb_songs">ListenBrainz Picks</string>
+    <string name="lb_nomatch">No ListenBrainz recommendations match this library yet.</string>
+    <string name="lb_loading">Updating ListenBrainz…</string>
+    <string name="lb_recent_tracks">Recently Played Songs</string>
+    <string name="lb_waiting">ListenBrainz has no personalized mixes or picks yet.</string>
+</resources>

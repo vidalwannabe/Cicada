@@ -24,6 +24,15 @@ class QueueSnapshotTest {
         }
     }
 
+    @Test fun changingPlaybackOrderMayKeepTheSameStorageIndex() {
+        val queue = QueueSnapshot(mutableListOf(2, 0, 1), mutableListOf("a", "b", "c"))
+
+        val move = queue.move(1, 0)
+
+        assertEquals(QueueMove(0, 0), move)
+        assertEquals(listOf("a", "c", "b"), (0 until queue.size).map { queue[it] })
+    }
+
     @Test fun removeWhileShuffledAndRepeatTracks() {
         val queue = QueueSnapshot(mutableListOf(2, 0, 1), mutableListOf("a", "b", "a"))
         assertEquals(2, queue.remove(0))

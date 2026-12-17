@@ -17,21 +17,13 @@
 
 package org.akanework.gramophone.logic
 
-import android.animation.TimeInterpolator
-import android.animation.ValueAnimator
-import android.annotation.SuppressLint
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.database.Cursor
 import android.graphics.Color
-import android.graphics.drawable.AnimatedVectorDrawable
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -40,57 +32,34 @@ import android.os.Looper
 import android.os.Message
 import android.os.StrictMode
 import android.util.TypedValue
-import android.view.View
-import android.view.ViewGroup.MarginLayoutParams
-import android.view.WindowInsets
-import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
-import androidx.core.animation.doOnEnd
-import androidx.core.graphics.Insets
 import androidx.core.net.toFile
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.children
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updateMargins
-import androidx.fragment.app.Fragment
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
-import androidx.vectordrawable.graphics.drawable.AnimatedVectorDrawableCompat
-import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.appbar.CollapsingToolbarLayout
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import org.akanework.gramophone.BuildConfig
-import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.GramophonePlaybackService.Companion.SERVICE_SET_TIMER
-import org.akanework.gramophone.ui.LibraryViewModel
-import org.akanework.gramophone.ui.MainActivity
-import org.akanework.gramophone.ui.components.CustomTextView
-import org.akanework.gramophone.designsystem.CicadaMotion
-import org.akanework.gramophone.ui.fragments.BaseWrapperFragment
-import org.akanework.gramophone.ui.fragments.settings.MainSettingsFragment
 import java.io.File
-import kotlin.reflect.KClass
 
 fun Player.playOrPause() {
-    if (isPlaying) {
+    if (playWhenReady && playbackState != Player.STATE_ENDED && playbackState != Player.STATE_IDLE) {
         pause()
-    } else {
-        play()
+        return
     }
+    if (mediaItemCount == 0) return
+    if (playbackState == Player.STATE_IDLE) prepare()
+    if (playbackState == Player.STATE_ENDED) {
+        seekToDefaultPosition(currentTimeline.getFirstWindowIndex(shuffleModeEnabled))
+    }
+    play()
 }
 
 fun MediaItem.getUri(): Uri? {
@@ -99,106 +68,6 @@ fun MediaItem.getUri(): Uri? {
 
 fun MediaItem.getFile(): File? {
     return getUri()?.toFile()
-}
-
-fun Activity.closeKeyboard(view: View) {
-    if (ViewCompat.getRootWindowInsets(window.decorView)
-            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-    ) {
-        WindowInsetsControllerCompat(window, view).hide(WindowInsetsCompat.Type.ime())
-    }
-}
-
-fun Activity.showKeyboard(view: View) {
-    view.requestFocus()
-    if (ViewCompat.getRootWindowInsets(window.decorView)
-            ?.isVisible(WindowInsetsCompat.Type.ime()) == false
-    ) {
-        WindowInsetsControllerCompat(window, view).show(WindowInsetsCompat.Type.ime())
-    }
-}
-
-fun Drawable.startAnimation() {
-    when (this) {
-        is AnimatedVectorDrawable -> start()
-        is AnimatedVectorDrawableCompat -> start()
-        else -> throw IllegalArgumentException()
-    }
-}
-
-fun TextView.setTextAnimation(
-    text: CharSequence?,
-    interpolator: TimeInterpolator,
-    duration: Long = 300,
-    completion: (() -> Unit)? = null,
-    skipAnimation: Boolean = false
-) {
-    if (skipAnimation) {
-        this.text = text
-        completion?.let { it() }
-    } else if (this.text != text) {
-        fadOutAnimation(interpolator, duration) {
-            this.text = text
-            fadInAnimation(interpolator, duration) {
-                completion?.let {
-                    it()
-                }
-            }
-        }
-    } else {
-        completion?.let { it() }
-    }
-}
-
-// ViewExtensions
-
-fun View.fadOutAnimation(
-    interpolator: TimeInterpolator,
-    duration: Long = 300,
-    visibility: Int = View.INVISIBLE,
-    completion: (() -> Unit)? = null
-) {
-    animate()
-        .alpha(0f)
-        .setDuration(duration)
-        .setInterpolator(interpolator)
-        .withEndAction {
-            this.visibility = visibility
-            completion?.let {
-                it()
-            }
-        }
-}
-
-fun View.fadInAnimation(
-    interpolator: TimeInterpolator,
-    duration: Long = 300,
-    completion: (() -> Unit)? = null
-) {
-    alpha = 0f
-    visibility = View.VISIBLE
-    animate()
-        .alpha(1f)
-        .setDuration(duration)
-        .setInterpolator(interpolator)
-        .withEndAction {
-            this.visibility = View.VISIBLE
-            completion?.let {
-                it()
-            }
-        }
-}
-
-fun View.visibilityChanged(action: (View) -> Unit) {
-    this.viewTreeObserver.addOnGlobalLayoutListener {
-        val newVis: Int = this.visibility
-        if (this.tag as Int? != newVis) {
-            this.tag = this.visibility
-
-            // visibility has changed
-            action(this)
-        }
-    }
 }
 
 @Suppress("NOTHING_TO_INLINE")
@@ -223,9 +92,7 @@ inline fun Float.spToPx(context: Context): Float =
 
 fun MediaController.setTimer(value: Int) {
     sendCustomCommand(
-        SessionCommand(SERVICE_SET_TIMER, Bundle.EMPTY).apply {
-            customExtras.putInt("duration", value)
-        }, Bundle.EMPTY
+        SessionCommand(SERVICE_SET_TIMER, Bundle().apply { putInt("duration", value) }), Bundle.EMPTY
     )
 }
 
@@ -247,116 +114,9 @@ fun Handler.postAtFrontOfQueueAsync(callback: Runnable) {
     })
 }
 
-fun View.enableEdgeToEdgePaddingListener(
-    ime: Boolean = false, top: Boolean = false,
-    extra: ((Insets) -> Unit)? = null
-) {
-    if (fitsSystemWindows) throw IllegalArgumentException("must have fitsSystemWindows disabled")
-    if (this is AppBarLayout) {
-        if (ime) throw IllegalArgumentException("AppBarLayout must have ime flag disabled")
-        // AppBarLayout fitsSystemWindows does not handle left/right for a good reason, it has
-        // to be applied to children to look good; we rewrite fitsSystemWindows in a way mostly specific
-        // to Gramophone to support shortEdges displayCutout
-        val collapsingToolbarLayout =
-            children.find { it is CollapsingToolbarLayout } as CollapsingToolbarLayout?
-        collapsingToolbarLayout?.let {
-            // The CollapsingToolbarLayout mustn't consume insets, we handle padding here anyway
-            ViewCompat.setOnApplyWindowInsetsListener(it) { _, insets -> insets }
-        }
-        val expandedTitleMarginStart = collapsingToolbarLayout?.expandedTitleMarginStart
-        val expandedTitleMarginEnd = collapsingToolbarLayout?.expandedTitleMarginEnd
-        ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
-            val cutoutAndBars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars()
-                        or WindowInsetsCompat.Type.displayCutout()
-            )
-            (v as AppBarLayout).children.forEach {
-                if (it is CollapsingToolbarLayout) {
-                    val es = expandedTitleMarginStart!! + if (it.layoutDirection
-                        == View.LAYOUT_DIRECTION_LTR
-                    ) cutoutAndBars.left else cutoutAndBars.right
-                    if (es != it.expandedTitleMarginStart) it.expandedTitleMarginStart = es
-                    val ee = expandedTitleMarginEnd!! + if (it.layoutDirection
-                        == View.LAYOUT_DIRECTION_RTL
-                    ) cutoutAndBars.left else cutoutAndBars.right
-                    if (ee != it.expandedTitleMarginEnd) it.expandedTitleMarginEnd = ee
-                }
-                it.setPadding(cutoutAndBars.left, 0, cutoutAndBars.right, 0)
-            }
-            v.setPadding(0, cutoutAndBars.top, 0, 0)
-            val i = insets.getInsetsIgnoringVisibility(
-                WindowInsetsCompat.Type.systemBars()
-                        or WindowInsetsCompat.Type.displayCutout()
-            )
-            extra?.invoke(cutoutAndBars)
-            return@setOnApplyWindowInsetsListener WindowInsetsCompat.Builder(insets)
-                .setInsets(
-                    WindowInsetsCompat.Type.systemBars()
-                            or WindowInsetsCompat.Type.displayCutout(),
-                    Insets.of(cutoutAndBars.left, 0, cutoutAndBars.right, cutoutAndBars.bottom)
-                )
-                .setInsetsIgnoringVisibility(
-                    WindowInsetsCompat.Type.systemBars()
-                            or WindowInsetsCompat.Type.displayCutout(),
-                    Insets.of(i.left, 0, i.right, i.bottom)
-                )
-                .build()
-        }
-    } else {
-        val pl = paddingLeft
-        val pt = paddingTop
-        val pr = paddingRight
-        val pb = paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
-            val mask = WindowInsetsCompat.Type.systemBars() or
-                    WindowInsetsCompat.Type.displayCutout() or
-                    if (ime) WindowInsetsCompat.Type.ime() else 0
-            val i = insets.getInsets(mask)
-            v.setPadding(
-                pl + i.left, pt + (if (top) i.top else 0), pr + i.right,
-                pb + i.bottom
-            )
-            extra?.invoke(i)
-            return@setOnApplyWindowInsetsListener WindowInsetsCompat.Builder(insets)
-                .setInsets(mask, Insets.NONE)
-                .setInsetsIgnoringVisibility(mask, Insets.NONE)
-                .build()
-        }
-    }
-}
-
-data class Margin(var left: Int, var top: Int, var right: Int, var bottom: Int) {
-    companion object {
-        @Suppress("NOTHING_TO_INLINE")
-        internal inline fun fromLayoutParams(marginLayoutParams: MarginLayoutParams): Margin {
-            return Margin(
-                marginLayoutParams.leftMargin, marginLayoutParams.topMargin,
-                marginLayoutParams.rightMargin, marginLayoutParams.bottomMargin
-            )
-        }
-    }
-
-    @Suppress("NOTHING_TO_INLINE")
-    internal inline fun apply(marginLayoutParams: MarginLayoutParams) {
-        marginLayoutParams.updateMargins(left, top, right, bottom)
-    }
-}
-
 @Suppress("NOTHING_TO_INLINE")
 inline fun Cursor.getColumnIndexOrNull(columnName: String): Int? =
     getColumnIndex(columnName).let { if (it == -1) null else it }
-
-fun View.updateMargin(
-    block: Margin.() -> Unit
-) {
-    val oldMargin = Margin.fromLayoutParams(layoutParams as MarginLayoutParams)
-    val newMargin = oldMargin.copy().also { it.block() }
-    if (oldMargin != newMargin) {
-        updateLayoutParams<MarginLayoutParams> {
-            newMargin.apply(this)
-        }
-    }
-}
 
 // enableEdgeToEdge() without enforcing contrast, magic based on androidx EdgeToEdge.kt
 fun ComponentActivity.enableEdgeToEdgeProperly() {
@@ -369,33 +129,6 @@ fun ComponentActivity.enableEdgeToEdgeProperly() {
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, darkScrim))
     }
 }
-
-@SuppressLint("DiscouragedPrivateApi")
-private fun WindowInsets.unconsumeIfNeeded() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-        // Api21Impl of getRootWindowInsets returns already-consumed WindowInsets with correct data
-        // Said consumed insets cannot be dispatched again because well, they are already consumed
-        // Workaround this using some reflection (Api23Impl+ are not affected so this is safe)
-        val mSystemWindowInsetsConsumed = WindowInsets::class.java
-            .getDeclaredField("mSystemWindowInsetsConsumed")
-            .apply { isAccessible = true }
-        val mWindowDecorInsetsConsumed = WindowInsets::class.java
-            .getDeclaredField("mWindowDecorInsetsConsumed")
-            .apply { isAccessible = true }
-        val mStableInsetsConsumed = WindowInsets::class.java
-            .getDeclaredField("mStableInsetsConsumed")
-            .apply { isAccessible = true }
-        mSystemWindowInsetsConsumed.set(this, false)
-        mWindowDecorInsetsConsumed.set(this, false)
-        mStableInsetsConsumed.set(this, false)
-    }
-}
-
-// Pitfall: WindowInsetsCompat.Builder(insets) mutates the platform insets
-fun WindowInsetsCompat.clone(): WindowInsetsCompat =
-    WindowInsetsCompat.toWindowInsetsCompat(WindowInsets(toWindowInsets()).also {
-        it.unconsumeIfNeeded()
-    })
 
 inline fun Semaphore.runInBg(crossinline runnable: suspend () -> Unit) {
     CoroutineScope(Dispatchers.Default).launch {
@@ -437,6 +170,9 @@ fun Float?.checkIfNegativeOrNullOrMaxedOut(maxedOut: Float): Float {
     }
 }
 
+internal fun Context.appPreferences(): SharedPreferences =
+    getSharedPreferences(packageName + "_preferences", Context.MODE_PRIVATE)
+
 inline fun <reified T> SharedPreferences.use(
     relax: Boolean = false,
     doIt: SharedPreferences.() -> T
@@ -465,19 +201,6 @@ inline fun SharedPreferences.getStringSetStrict(key: String, defValue: Set<Strin
     return use { getStringSet(key, defValue) }
 }
 
-tailrec fun Fragment.findParentFragmentByType(type: KClass<out Fragment>): Fragment? {
-    val parentFragment = parentFragment
-    return when {
-        parentFragment == null -> null
-        type.isInstance(parentFragment) -> parentFragment
-        else -> parentFragment.findParentFragmentByType(type)
-    }
-}
-
-fun Fragment.findBaseWrapperFragment(): BaseWrapperFragment? {
-    return findParentFragmentByType(BaseWrapperFragment::class) as? BaseWrapperFragment
-}
-
 fun Context.resourceUri(resourceId: Int): Uri = with(resources) {
     Uri.Builder()
         .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
@@ -485,138 +208,6 @@ fun Context.resourceUri(resourceId: Int): Uri = with(resources) {
         .appendPath(getResourceTypeName(resourceId))
         .appendPath(getResourceEntryName(resourceId))
         .build()
-}
-
-fun TextView.animateText(targetColor: Int, interpolator: TimeInterpolator) {
-    val colorAnimator = ValueAnimator.ofArgb(textColors.defaultColor, targetColor)
-    colorAnimator.addUpdateListener { animation ->
-        val animatedValue = animation.animatedValue as Int
-        setTextColor(animatedValue)
-    }
-    colorAnimator.doOnEnd {
-        setTextColor(targetColor)
-    }
-    colorAnimator.duration = CicadaMotion.LYRIC_SCROLL_MS
-    colorAnimator.interpolator = interpolator
-    colorAnimator.start()
-}
-
-fun CustomTextView.resetShader(interpolator: TimeInterpolator) {
-    val colorAnimator = ValueAnimator.ofArgb(colors.first(), colors.last())
-    colorAnimator.addUpdateListener { animation ->
-        val animatedValue = animation.animatedValue as Int
-        val animatedFadeColors = intArrayOf(animatedValue, animatedValue, animatedValue, animatedValue, colors.last())
-        updateGradient(animatedFadeColors)
-        setProgress(currentProgress)
-    }
-    colorAnimator.doOnEnd {
-        setDefaultGradient()
-        setProgress(0f)
-    }
-    colorAnimator.duration = CicadaMotion.LYRIC_SCROLL_MS
-    colorAnimator.interpolator = interpolator
-    colorAnimator.start()
-}
-
-fun View.scaleText(targetScale: Float, interpolator: TimeInterpolator) {
-    val animator = ValueAnimator.ofFloat(scaleX, targetScale)
-    animator.addUpdateListener { animation ->
-        val animatedValue = animation.animatedValue as Float
-        scaleX = animatedValue
-        scaleY = animatedValue
-    }
-    animator.doOnEnd {
-        scaleX = targetScale
-        scaleY = targetScale
-    }
-    animator.duration = CicadaMotion.LYRIC_SCROLL_MS
-    animator.interpolator = interpolator
-    animator.start()
-}
-
-fun View.scaleText(scale: Float) {
-    scaleX = scale
-    scaleY = scale
-}
-
-@SuppressLint("StringFormatInvalid", "StringFormatMatches")
-fun MaterialToolbar.applyGeneralMenuItem(
-    fragment: Fragment,
-    libraryViewModel: LibraryViewModel
-) {
-    this.setOnMenuItemClickListener {
-        when (it.itemId) {
-            R.id.equalizer -> {
-                val intent = Intent("android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL")
-                    .addCategory("android.intent.category.CATEGORY_CONTENT_MUSIC")
-                try {
-                    (fragment.requireActivity() as MainActivity).startingActivity.launch(intent)
-                } catch (_: ActivityNotFoundException) {
-                    // Let's show a toast here if no system inbuilt EQ was found.
-                    Toast.makeText(
-                        fragment.requireContext(),
-                        R.string.equalizer_not_found,
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-
-            R.id.refresh -> {
-                val activity = fragment.requireActivity() as MainActivity
-                val playerLayout = activity.playerBottomSheet
-                activity.updateLibrary {
-                    val snackBar =
-                        Snackbar.make(
-                            fragment.requireView(),
-                            fragment.getString(
-                                R.string.refreshed_songs,
-                                libraryViewModel.mediaItemList.value!!.size,
-                            ),
-                            Snackbar.LENGTH_LONG,
-                        )
-                    snackBar.setAction(R.string.dismiss) {
-                        snackBar.dismiss()
-                    }
-
-                    /*
-                     * Let's override snack bar's color here so it would
-                     * adapt dark mode.
-                     */
-                    snackBar.setBackgroundTint(
-                        MaterialColors.getColor(
-                            snackBar.view,
-                            com.google.android.material.R.attr.colorSurface,
-                        ),
-                    )
-                    snackBar.setActionTextColor(
-                        MaterialColors.getColor(
-                            snackBar.view,
-                            com.google.android.material.R.attr.colorPrimary,
-                        ),
-                    )
-                    snackBar.setTextColor(
-                        MaterialColors.getColor(
-                            snackBar.view,
-                            com.google.android.material.R.attr.colorOnSurface,
-                        ),
-                    )
-
-                    // Set an anchor for snack bar.
-                    if (playerLayout.visible && playerLayout.actuallyVisible)
-                        snackBar.anchorView = playerLayout
-                    snackBar.show()
-                }
-            }
-
-            R.id.settings -> {
-                (fragment.requireActivity() as MainActivity).playerBottomSheet.shouldRetractBottomNavigation(true)
-                (fragment.requireActivity() as MainActivity).startFragment(MainSettingsFragment())
-            }
-
-            else -> throw IllegalStateException()
-        }
-        true
-    }
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -656,11 +247,3 @@ inline fun hasScopedStorageWithMediaTypes(): Boolean =
 inline fun mayThrowForegroundServiceStartNotAllowed(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2
-
-inline fun Sequence<View>.getTextViews(
-    crossinline action: (CustomTextView) -> Unit
-) {
-    this.forEach {
-        if (it is CustomTextView) action.invoke(it)
-    }
-}

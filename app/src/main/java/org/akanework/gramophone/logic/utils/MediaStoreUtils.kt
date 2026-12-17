@@ -36,11 +36,11 @@ import androidx.core.database.getStringOrNull
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.preference.PreferenceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import org.akanework.gramophone.R
+import org.akanework.gramophone.logic.appPreferences
 import org.akanework.gramophone.logic.getColumnIndexOrNull
 import org.akanework.gramophone.logic.hasAlbumArtistIdInMediaStore
 import org.akanework.gramophone.logic.hasImagePermission
@@ -243,29 +243,6 @@ object MediaStoreUtils {
         return node
     }
 
-    private fun handleShallowMediaItem(
-        mediaItem: MediaItem,
-        albumId: Long?,
-        path: String,
-        shallowFolder: FileNode,
-        folderArray: MutableList<String>
-    ) {
-        val newPath = if (path.endsWith('/')) path.substring(0, path.length - 1) else path
-        val splitPath = newPath.split('/')
-        if (splitPath.size < 2) throw IllegalArgumentException("splitPath.size < 2: $newPath")
-        val lastFolderName = splitPath[splitPath.size - 2]
-        var folder = shallowFolder.folderList[lastFolderName]
-        if (folder == null) {
-            folder = FileNode(lastFolderName)
-            shallowFolder.folderList[folder.folderName] = folder
-            // hack to cut off /
-            folderArray.add(
-                newPath.substring(0, splitPath[splitPath.size - 1].length + 1)
-            )
-        }
-        folder.addSong(mediaItem, albumId)
-    }
-
     private fun readLibrary(context: Context, cache: FlacCache, progress: (Int) -> Unit): LibraryStoreClass {
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
                 listOf(
@@ -305,7 +282,9 @@ object MediaStoreUtils {
                     add(MediaStore.Audio.Media.AUTHOR)
                 }
             }.toTypedArray()
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val prefs = context.appPreferences()
+        val artistSeparators = TagSeparators(prefs.getStringSet(TagSeparators.ARTISTS, null).orEmpty())
+        val genreSeparators = TagSeparators(prefs.getStringSet(TagSeparators.GENRES, null).orEmpty())
         val limitValue = prefs.getInt(
             "mediastore_filter",
             context.resources.getInteger(R.integer.filter_default_sec)
@@ -318,13 +297,13 @@ object MediaStoreUtils {
         // Initialize list and maps.
         val coverCache = if (haveImgPerm) hashMapOf<Long, Pair<File, FileNode>>() else null
         val folders = hashSetOf<String>()
-        val folderArray = mutableListOf<String>()
         val root = FileNode("storage")
         val shallowRoot = FileNode("shallow")
         val songs = mutableListOf<MediaItem>()
         val albumMap = hashMapOf<Long?, AlbumImpl>()
         val artistMap = linkedMapOf<String?, Artist>()
         val artistCacheMap = hashMapOf<String?, Long?>()
+        val albumArtistNames = hashMapOf<String, String>()
         val albumArtistMap = hashMapOf<String?, Pair<MutableList<Album>, MutableList<MediaItem>>>()
         // Note: it has been observed on a user's Pixel(!) that MediaStore assigned 3 different IDs
         // for "Unknown genre" (null genre tag), hence we practically ignore genre IDs as key
@@ -467,12 +446,13 @@ object MediaStoreUtils {
                 } else FlacTags.EMPTY
                 val title = tags["TITLE"] ?: it.getStringOrNull(titleColumn) ?: pathFile.nameWithoutExtension
                 val storeArtist = it.getStringOrNull(artistColumn)?.takeUnless { name -> name == "<unknown>" }
-                val artists = tags.values("ARTIST").ifEmpty { listOfNotNull(storeArtist) }
+                val artists = artistSeparators.split(tags.values("ARTIST").ifEmpty { listOfNotNull(storeArtist) })
                 val artist = artists.takeIf { names -> names.isNotEmpty() }?.joinToString(", ")
                 val album = tags["ALBUM"] ?: it.getStringOrNull(albumColumn)
-                val albumArtists = tags.values("ALBUMARTIST").ifEmpty { tags.values("ALBUM ARTIST") }
+                val storeAlbumArtist = it.getStringOrNull(albumArtistColumn)
+                val albumArtists = artistSeparators.split(tags.values("ALBUMARTIST")
+                    .ifEmpty { tags.values("ALBUM ARTIST") }.ifEmpty { listOfNotNull(storeAlbumArtist) })
                 val albumArtist = albumArtists.takeIf { names -> names.isNotEmpty() }?.joinToString(", ")
-                    ?: it.getStringOrNull(albumArtistColumn)
                 val year = (tags["DATE"] ?: tags["YEAR"])?.take(4)?.toIntOrNull()?.takeIf { y -> y > 0 }
                     ?: it.getIntOrNull(yearColumn)?.takeIf { y -> y > 0 }
                 val albumId = it.getLongOrNull(albumIdColumn)
@@ -487,7 +467,7 @@ object MediaStoreUtils {
                 val writer = tags["WRITER"] ?: writerColumn?.let { col -> it.getStringOrNull(col) }
                 val author = authorColumn?.let { col -> it.getStringOrNull(col) }
                 val storeGenre = genreColumn?.let { col -> it.getStringOrNull(col) }
-                val genres = tags.values("GENRE").ifEmpty { listOfNotNull(storeGenre) }
+                val genres = genreSeparators.split(tags.values("GENRE").ifEmpty { listOfNotNull(storeGenre) })
                 val genre = genres.takeIf { names -> names.isNotEmpty() }?.joinToString(", ")
                 val genreId = genreIdColumn?.let { col -> it.getLongOrNull(col) }
                 val addDate = it.getLongOrNull(addDateColumn)
@@ -611,7 +591,8 @@ object MediaStoreUtils {
                         mutableListOf()
                     )
                 }.also { alb ->
-                    for (name in albumArtists.ifEmpty { listOf(alb.artist) }) {
+                    for (credit in albumArtists.ifEmpty { listOf(alb.artist) }) {
+                        val name = credit?.let { albumArtistNames.getOrPut(it.lowercase()) { it } }
                         val (albums, tracks) = albumArtistMap.getOrPut(name) {
                             Pair(mutableListOf(), mutableListOf())
                         }
@@ -636,7 +617,9 @@ object MediaStoreUtils {
                 if (albumId != null) {
                     coverCache?.putIfAbsentSupport(albumId, Pair(pathFile.parentFile!!, fn))
                 }
-                handleShallowMediaItem(song, albumId, path, shallowRoot, folderArray)
+                // Equally named folders in different directories are separate collections.
+                shallowRoot.folderList.getOrPut(fldPath) { FileNode(pathFile.parentFile!!.name) }
+                    .addSong(song, albumId)
                 folders.add(fldPath)
             }
         }

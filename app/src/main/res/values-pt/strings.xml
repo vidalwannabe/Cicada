@@ -134,10 +134,10 @@
     <string name="settings_album_round_corner_summary">Ativar cantos arredondados do álbum no player</string>
     <string name="settings_album_round_corner">Cantos arredondados do álbum</string>
     <string name="settings_float_output">Saída de áudio flutuante</string>
-    <string name="settings_float_output_summary">Ativar saída flutuante de 32 bits (requer reinicialização do serviço)</string>
-    <string name="settings_skip_silence_summary">Pular o silêncio ao reproduzir faixas (requer reinicialização do serviço)</string>
+    <string name="settings_float_output_summary">Ativar saída flutuante de 32 bits</string>
+    <string name="settings_skip_silence_summary">Pular o silêncio ao reproduzir faixas</string>
     <string name="settings_hardware_acceleration">Velocidade de reprodução</string>
-    <string name="settings_hardware_acceleration_summary">Ativar aceleração de hardware de velocidade de reprodução (requer reinicialização do serviço)</string>
+    <string name="settings_hardware_acceleration_summary">Ativar aceleração de hardware de velocidade de reprodução</string>
     <string name="settings_title_bold">Título em negrito</string>
     <string name="settings_title_bold_summary">Ponha o título completo do player em negrito</string>
     <string name="settings_experimental_settings">Configurações experimentais</string>
@@ -149,7 +149,7 @@
     <string name="settings_lyrics_bold_summary">Fazer as letras usarem uma fonte mais grossa</string>
     <string name="settings_lyrics_center">Alinhadas no centro</string>
     <string name="settings_blacklist">Ignorar</string>
-    <string name="settings_blacklist_folder_summary">Filtre músicas de determinadas pastas (requer nova busca)</string>
+    <string name="settings_blacklist_folder_summary">Escolha quais pastas excluir da biblioteca</string>
     <string name="settings_blacklist_folder">Pastas ignoradas</string>
     <string name="flac_format">%1$d Hz · %2$d bits · Canais %3$d · Imagens %4$d</string>
     <string name="indexing_library">Indexando biblioteca…</string>

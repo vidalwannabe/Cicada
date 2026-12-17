@@ -24,12 +24,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
-import android.view.ViewGroup
-import android.widget.ProgressBar
-import android.widget.TextView
-import android.widget.Toast
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.IntentSenderRequest
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.OptIn
@@ -37,27 +34,19 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.view.ViewCompat
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentContainerView
-import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
-import androidx.preference.PreferenceManager
 import coil3.imageLoader
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import org.akanework.gramophone.R
+import org.akanework.gramophone.logic.appPreferences
 import org.akanework.gramophone.core.playback.PlaybackConnection
 import org.akanework.gramophone.core.playback.PlaybackController
 import org.akanework.gramophone.logic.enableEdgeToEdgeProperly
 import org.akanework.gramophone.logic.getBooleanStrict
 import org.akanework.gramophone.logic.postAtFrontOfQueueAsync
-import org.akanework.gramophone.logic.utils.MediaStoreUtils.updateLibraryWithInCoroutine
-import org.akanework.gramophone.ui.components.PlayerBottomSheet
-import org.akanework.gramophone.ui.fragments.BaseFragment
+import org.akanework.gramophone.ui.compose.CicadaApp
+import org.akanework.gramophone.ui.compose.player.PlayerSessionListener
 
 /**
  * MainActivity:
@@ -85,44 +74,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var playbackConnection: PlaybackConnection
     val playback: PlaybackController get() = playbackConnection
     internal val playbackSession get() = playbackConnection.session
-    lateinit var playerBottomSheet: PlayerBottomSheet
-        private set
-    private lateinit var intentSender: ActivityResultLauncher<IntentSenderRequest>
-    lateinit var bottomNavigationView: BottomNavigationView
-    private var intentSenderAction: (() -> Boolean)? = null
-
-    private lateinit var container: FragmentContainerView
+    internal val playerSessionListener by lazy { PlayerSessionListener(lifecycleScope) }
 
     fun updateLibrary(then: (() -> Unit)? = null) {
         if (libraryViewModel.mediaItemList.value == null) {
             libraryViewModel.indexInitially(this)
             return
         }
-        lifecycleScope.launch {
-            updateLibraryWithInCoroutine(libraryViewModel, applicationContext) {}
-            then?.invoke()
-        }
-    }
-
-    private fun observeIndexing() {
-        val content = findViewById<ViewGroup>(android.R.id.content)
-        val overlay = layoutInflater.inflate(R.layout.library_indexing, content, false)
-        val bar = overlay.findViewById<ProgressBar>(R.id.indexing_progress)
-        val status = overlay.findViewById<TextView>(R.id.indexing_status)
-        libraryViewModel.indexing.observe(this) { percent ->
-            if (percent == null) {
-                content.removeView(overlay)
-                if (!ready && libraryViewModel.mediaItemList.value != null) reportFullyDrawn()
-            } else {
-                if (overlay.parent == null) content.addView(overlay)
-                bar.progress = percent
-                status.text = when (percent) {
-                    0 -> getString(R.string.indexing_library)
-                    100 -> getString(R.string.indexing_finishing)
-                    else -> getString(R.string.indexing_percent, percent)
-                }
-            }
-        }
+        libraryViewModel.refreshLibrary(applicationContext, then)
     }
 
     /**
@@ -130,103 +89,44 @@ class MainActivity : AppCompatActivity() {
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
-        enableEdgeToEdgeProperly()
         super.onCreate(savedInstanceState)
-        autoPlay = intent?.extras?.getBoolean(PLAYBACK_AUTO_START_FOR_FGS, false) == true
-        intentSender =
-            registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-                if (it.resultCode == RESULT_OK) {
-                    if (intentSenderAction != null) {
-                        intentSenderAction!!()
-                    } else {
-                        Toast.makeText(
-                            this, getString(
-                                R.string.delete_in_progress
-                            ), Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-                intentSenderAction = null
-            }
-
-        supportFragmentManager.registerFragmentLifecycleCallbacks(object :
-            FragmentLifecycleCallbacks() {
-            override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
-                super.onFragmentStarted(fm, f)
-                if (fm.fragments.lastOrNull() != f) return
-                // this won't be called in case we show()/hide() so
-                // we handle that case in BaseFragment
-                if (f is BaseFragment && f.wantsPlayer != null) {
-                    playerBottomSheet.visible = f.wantsPlayer
-                }
-            }
-        }, false)
-
-        // Set content Views.
-        setContentView(R.layout.activity_main)
-        window.decorView.setBackgroundColor(
-            ContextCompat.getColor(
-                this,
-                R.color.contrast_colorBackground
+        enableEdgeToEdgeProperly()
+        autoPlay = savedInstanceState == null && (
+            intent?.extras?.getBoolean(PLAYBACK_AUTO_START_FOR_FGS, false) == true ||
+                appPreferences().getBooleanStrict("autoplay", false)
             )
-        )
-        playerBottomSheet = findViewById(R.id.player_layout)
-        playbackConnection = PlaybackConnection(this, playerBottomSheet.fullPlayer.sessionListener) {
-            consumeAutoPlay() || PreferenceManager.getDefaultSharedPreferences(this)
-                .getBooleanStrict("autoplay", false)
+        window.decorView.setBackgroundColor(ContextCompat.getColor(this, R.color.contrast_colorBackground))
+        playbackConnection = PlaybackConnection(this, playerSessionListener) {
+            consumeAutoPlay()
         }
         lifecycle.addObserver(playbackConnection)
-        bottomNavigationView = findViewById(R.id.bottom_nav)
-        container = findViewById(R.id.container)
-
-        // Modifies FragmentContainerView's insets to account for bottom sheet size.
-        ViewCompat.setOnApplyWindowInsetsListener(container) { _, insets ->
-            playerBottomSheet.generateBottomSheetInsets(insets)
+        libraryViewModel.indexing.observe(this) { percent ->
+            if (percent == null && libraryViewModel.mediaItemList.value != null) reportFullyDrawn()
         }
+        setContent { CicadaApp(this) }
 
-        if (savedInstanceState != null) {
-            val translationY = savedInstanceState.getFloat("bottomNavigationTranslationY")
-            bottomNavigationView.translationY = translationY
-        }
-
-        observeIndexing()
-
-        // Check all permissions.
-        if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    && ContextCompat.checkSelfPermission(
-                this,
-                android.Manifest.permission.READ_MEDIA_AUDIO,
-            ) != PackageManager.PERMISSION_GRANTED)
-            || (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q
-                    && ContextCompat.checkSelfPermission(
-                this,
-                android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            ) != PackageManager.PERMISSION_GRANTED)
-            || (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                    && ContextCompat.checkSelfPermission(
-                this,
-                android.Manifest.permission.READ_EXTERNAL_STORAGE,
-            ) != PackageManager.PERMISSION_GRANTED)
-        ) {
-            // Ask if was denied.
-            ActivityCompat.requestPermissions(
-                this,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                    arrayOf(android.Manifest.permission.READ_MEDIA_AUDIO)
-                else if (Build.VERSION.SDK_INT > Build.VERSION_CODES.Q)
-                    arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
-                else
-                    arrayOf(
-                        android.Manifest.permission.READ_EXTERNAL_STORAGE,
-                        android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-                    ),
-                PERMISSION_READ_MEDIA_AUDIO,
-            )
+        if (hasAudioAccess()) {
+            if (libraryViewModel.mediaItemList.value == null) updateLibrary() else reportFullyDrawn()
         } else {
-            // If all permissions are granted, we can update library now.
-            if (libraryViewModel.mediaItemList.value == null) {
-                updateLibrary()
-            } else reportFullyDrawn() // <-- when recreating activity due to rotation
+            ActivityCompat.requestPermissions(this, arrayOf(audioPermission), PERMISSION_READ_MEDIA_AUDIO)
+        }
+    }
+
+    private val audioPermission: String
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun hasAudioAccess() =
+        ContextCompat.checkSelfPermission(this, audioPermission) == PackageManager.PERMISSION_GRANTED
+
+    internal var needsAudioAccess by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    override fun onResume() {
+        super.onResume()
+        if (needsAudioAccess && hasAudioAccess()) {
+            needsAudioAccess = false
+            updateLibrary()
         }
     }
 
@@ -239,10 +139,6 @@ class MainActivity : AppCompatActivity() {
                 super.reportFullyDrawn()
             }
         }
-    }
-
-    fun retractNavigationViewWithProgress(progressHeight: Float) {
-        bottomNavigationView.translationY = progressHeight
     }
 
     /**
@@ -263,31 +159,9 @@ class MainActivity : AppCompatActivity() {
                 updateLibrary()
             } else {
                 reportFullyDrawn()
-                // TODO: Show a prompt here
+                needsAudioAccess = true
             }
         }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putFloat("bottomNavigationTranslationY", bottomNavigationView.translationY)
-    }
-
-    /**
-     * startFragment:
-     *   Used by child fragments / drawer to start
-     * a fragment inside MainActivity's fragment
-     * scope.
-     *
-     * @param frag: Target fragment.
-     */
-    fun startFragment(frag: Fragment, args: (Bundle.() -> Unit)? = null) {
-        supportFragmentManager
-            .beginTransaction()
-            .addToBackStack(System.currentTimeMillis().toString())
-            .hide(supportFragmentManager.fragments.let { it[it.size - 1] })
-            .add(R.id.container, frag.apply { args?.let { arguments = Bundle().apply(it) } })
-            .commit()
     }
 
     @OptIn(UnstableApi::class)
@@ -301,13 +175,8 @@ class MainActivity : AppCompatActivity() {
         }
         super.onDestroy()
         // we don't ever want covers to be the cause of service being killed by too high mem usage
-        // (this is placed after super.onDestroy() to make sure all ImageViews are dead)
+        // (this is placed after super.onDestroy() to make sure the composition is disposed)
         imageLoader.memoryCache?.clear()
-    }
-
-    fun scaleContainer(factor: Float) {
-        container.scaleX = 1f - factor * 0.10f
-        container.scaleY = 1f - factor * 0.10f
     }
 
     private fun consumeAutoPlay(): Boolean {

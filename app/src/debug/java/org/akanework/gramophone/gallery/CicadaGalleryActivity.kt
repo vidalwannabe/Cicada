@@ -1,62 +1,52 @@
 package org.akanework.gramophone.gallery
 
+import android.content.ContentResolver
 import android.net.Uri
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.constraintlayout.widget.ConstraintLayout
-import coil3.load
-import com.google.android.material.slider.OverlaySlider
 import org.akanework.gramophone.R
 import org.akanework.gramophone.designsystem.CicadaMotion
-import org.akanework.gramophone.ui.components.BlendView
+import org.akanework.gramophone.logic.enableEdgeToEdgeProperly
+import org.akanework.gramophone.ui.compose.Artwork
+import org.akanework.gramophone.ui.compose.CicadaTheme
+import org.akanework.gramophone.ui.compose.player.ArtworkBackdrop
+import org.akanework.gramophone.ui.compose.player.rememberBackdrop
+import org.akanework.gramophone.ui.compose.player.PlayerSlider
 
 /** A separate launcher with local fixtures. Never connects to the user's playback session. */
 class CicadaGalleryActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { Gallery() }
+        enableEdgeToEdgeProperly()
+        setContent { CicadaTheme { Gallery() } }
     }
 }
 
@@ -73,44 +63,33 @@ private val samples = listOf(
 private fun Gallery() {
     var index by rememberSaveable { mutableIntStateOf(0) }
     var running by rememberSaveable { mutableStateOf(true) }
+    var volume by rememberSaveable { mutableFloatStateOf(.55f) }
     val sample = samples[index]
     val inset = dimensionResource(R.dimen.cicada_row_inset)
-    Column(
-        Modifier.fillMaxSize().background(colorResource(R.color.contrast_colorBackground))
-            .safeDrawingPadding().verticalScroll(rememberScrollState())
-    ) {
-        Text(
-            stringResource(R.string.cicada_gallery),
-            Modifier.padding(start = inset, top = 16.dp),
-            colorResource(R.color.contrast_colorOnSurface), fontSize = 26.sp
-        )
-        Text(
-            stringResource(R.string.gallery_preview),
-            Modifier.padding(horizontal = inset, vertical = 12.dp),
-            colorResource(R.color.contrast_colorOnSurfaceSecondary)
-        )
-        Box(Modifier.fillMaxWidth().background(Color.Black)) {
-            AndroidView(
-                factory = { BlendView(it) },
-                modifier = Modifier.matchParentSize(),
-                update = { view ->
-                    if (view.tag != sample.cover) {
-                        view.tag = sample.cover
-                        val app = view.context.packageName
-                        view.setImageUri(Uri.parse("android.resource://$app/${sample.cover}"))
-                    }
-                    if (running) view.startRotationAnimation() else view.stopRotationAnimation()
-                }
-            )
+    val app = LocalContext.current.packageName
+    val uri = remember(app, sample.cover) {
+        Uri.Builder().scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
+            .authority(app).appendPath(sample.cover.toString()).build()
+    }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
+        Text(stringResource(R.string.cicada_gallery),
+            Modifier.padding(start = inset, top = 16.dp), fontSize = 26.sp)
+        Text(stringResource(R.string.gallery_preview),
+            Modifier.padding(horizontal = inset, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.matchParentSize().clipToBounds()) {
+                ArtworkBackdrop(rememberBackdrop(uri), running, shallow = false)
+            }
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Artwork(sample, running)
-                Text(
-                    sample.title, Modifier.padding(horizontal = inset),
-                    colorResource(R.color.cicada_player_foreground), fontSize = 20.sp
-                )
+                val scale by animateFloatAsState(if (running) 1f else CicadaMotion.ARTWORK_PAUSED_SCALE,
+                    tween(CicadaMotion.ARTWORK_SCALE_MS.toInt()), label = "Artwork")
+                Artwork(sample.cover, Modifier.size(144.dp).scale(scale)
+                    .clip(RoundedCornerShape(dimensionResource(R.dimen.cicada_cover_radius_large))))
+                Text(sample.title, Modifier.padding(horizontal = inset),
+                    colorResource(R.color.cicada_player_foreground), fontSize = 20.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Control(R.drawable.ic_apple_previous, R.string.gallery_previous) {
                         index = (index + samples.lastIndex) % samples.size
@@ -123,56 +102,44 @@ private fun Gallery() {
                         index = (index + 1) % samples.size
                     }
                 }
-                AndroidView(
-                    factory = { context ->
-                        ConstraintLayout(context).apply {
-                            LayoutInflater.from(context).inflate(R.layout.player_volume, this, true)
-                            findViewById<OverlaySlider>(R.id.slider_volume).apply {
-                                value = 0.55f
-                                contentDescription = context.getString(R.string.gallery_volume)
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 27.dp, end = 32.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val tint = colorResource(R.color.cicada_player_foreground).copy(alpha = .6f)
+                    Icon(painterResource(R.drawable.ic_speaker_24dp), null, Modifier.size(20.dp), tint)
+                    PlayerSlider(
+                        value = volume, maximum = 1f, description = stringResource(R.string.gallery_volume),
+                        onChange = { volume = it }, onFinished = {},
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                    )
+                    Icon(painterResource(R.drawable.ic_speaker_wave_3_24dp), null, Modifier.size(24.dp), tint)
+                }
                 LyricsPreview()
             }
         }
         samples.forEachIndexed { i, item ->
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().height(dimensionResource(R.dimen.list_height)),
-                factory = { context ->
-                    LayoutInflater.from(context).inflate(R.layout.adapter_list_card, null).apply {
-                        findViewById<TextView>(R.id.title).text = item.title
-                        findViewById<TextView>(R.id.artist).text = "Cicada"
-                        findViewById<ImageView>(R.id.cover).load(item.cover)
-                        findViewById<View>(R.id.more).visibility = View.GONE
-                        setOnClickListener { index = i }
+            val selected = i == index
+            Box(Modifier.fillMaxWidth().height(dimensionResource(R.dimen.list_height))
+                .selectable(selected, onClick = { index = i })) {
+                Row(
+                    Modifier.fillMaxSize().padding(start = inset, end = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val shape = RoundedCornerShape(dimensionResource(R.dimen.cicada_cover_radius_small))
+                    Artwork(item.cover, Modifier.size(48.dp).clip(shape)
+                        .border(1.dp, colorResource(R.color.contrast_colorOutline), shape))
+                    Column(Modifier.padding(start = dimensionResource(R.dimen.cicada_row_cover_gap))) {
+                        Text(item.title, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Cicada", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                },
-                update = { it.isSelected = i == index }
-            )
-        }
-    }
-}
-
-@Composable
-private fun Artwork(sample: Sample, running: Boolean) {
-    val scale by animateFloatAsState(
-        if (running) 1f else CicadaMotion.ARTWORK_PAUSED_SCALE,
-        tween(CicadaMotion.ARTWORK_SCALE_MS.toInt()), label = "Artwork"
-    )
-    AndroidView(
-        factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
-        modifier = Modifier.size(144.dp).scale(scale)
-            .clip(RoundedCornerShape(dimensionResource(R.dimen.cicada_cover_radius_large))),
-        update = { image ->
-            if (image.tag != sample.cover) {
-                image.tag = sample.cover
-                image.load(sample.cover)
+                }
+                HorizontalDivider(Modifier.align(Alignment.BottomStart).padding(start = 90.dp), thickness = .5.dp,
+                    color = colorResource(R.color.contrast_colorBackgroundContainer))
             }
         }
-    )
+    }
 }
 
 @Composable
@@ -186,19 +153,9 @@ private fun Control(icon: Int, label: Int, onClick: () -> Unit) {
 private fun LyricsPreview() {
     var active by rememberSaveable { mutableIntStateOf(0) }
     listOf("A cidade canta", "E a noite escuta").forEachIndexed { i, line ->
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            factory = { context ->
-                LayoutInflater.from(context).inflate(R.layout.lyric_common, null).apply {
-                    findViewById<TextView>(R.id.lyric_text).text = line
-                    setOnClickListener { active = i }
-                }
-            },
-            update = { row ->
-                val color = if (active == i) R.color.contrast_lyric_highlightColor
-                    else R.color.contrast_lyric_defaultColor
-                row.findViewById<TextView>(R.id.lyric_text).setTextColor(row.context.getColor(color))
-            }
-        )
+        Text(line, Modifier.fillMaxWidth().padding(horizontal = 12.dp).clickable { active = i }
+            .padding(horizontal = 12.5.dp, vertical = 18.dp).scale(.98f),
+            color = colorResource(if (active == i) R.color.contrast_lyric_highlightColor else R.color.contrast_lyric_defaultColor),
+            fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
     }
 }

@@ -53,20 +53,10 @@ android {
 
     defaultConfig {
         applicationId = "uk.akane.accord"
-        // Reasons to not support KK include me.zhanghai.android.fastscroll, WindowInsets for
-        // bottom sheet padding, ExoPlayer requiring multidex for KK and poor SD card support
-        // That said, supporting Android 5.0 barely costs any tech debt and we plan to keep support
-        // for it for a while.
-        // Bye bye android 12 - cuz blur
         minSdk = 31
         targetSdk = 36
-        versionCode = 18
-        versionName = "beta2"
-        buildConfigField(
-            "String",
-            "MY_VERSION_NAME",
-            "\"Beta 2\""
-        )
+        versionCode = 19
+        versionName = "1.0"
         buildConfigField(
             "String",
             "RELEASE_TYPE",
@@ -135,7 +125,9 @@ android {
     }
 
     lint {
-        checkReleaseBuilds = false
+        checkReleaseBuilds = true
+        // Legacy language packs are partial. Keep their fallback strings visible in lint reports.
+        warning += "MissingTranslation"
     }
 }
 
@@ -168,7 +160,6 @@ ksp {
 configurations.configureEach {
     exclude("org.jetbrains.kotlin", "kotlin-stdlib-jdk7")
     exclude("org.jetbrains.kotlin", "kotlin-stdlib-jdk8")
-    exclude("androidx.recyclerview", "recyclerview")
 }
 
 dependencies {
@@ -181,29 +172,23 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
-    implementation("androidx.transition:transition-ktx:1.5.1") // <-- for predictive back
-    implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("androidx.core:core-splashscreen:1.2.0-beta01")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0-alpha12")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0-alpha12")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.2.1")
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-exoplayer-midi:$media3Version")
     implementation("androidx.media3:media3-session:$media3Version")
-    implementation("androidx.preference:preference-ktx:1.2.1")
-    implementation("com.google.android.material:material:1.13.0-alpha11")
-    implementation("com.google.android.flexbox:flexbox:3.0.0")
-    implementation("me.zhanghai.android.fastscroll:library:1.3.0")
     implementation("io.coil-kt.coil3:coil:3.1.0")
     implementation(files("../libs/lib-decoder-ffmpeg-release.aar"))
-    implementation(projects.recyclerview)
-    // --- below does not apply to release builds ---
-    // The compiler needs the runtime on the classpath. Only debug ships Compose.
-    add("releaseCompileOnly", "androidx.compose.runtime:runtime:1.7.8")
-    testImplementation("androidx.compose.runtime:runtime:1.7.8")
-    debugImplementation("androidx.activity:activity-compose:1.10.1")
-    debugImplementation("androidx.compose.ui:ui:1.7.8")
-    debugImplementation("androidx.compose.material3:material3:1.3.1")
+    implementation("io.coil-kt.coil3:coil-compose:3.1.0")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.compose.ui:ui:1.7.8")
+    implementation("androidx.compose.foundation:foundation:1.7.8")
+    implementation("androidx.compose.material3:material3:1.3.1")
+    implementation("androidx.compose.runtime:runtime-livedata:1.7.8")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0-alpha12")
+
     debugImplementation("com.squareup.leakcanary:leakcanary-android:3.0-alpha-8")
     testImplementation("junit:junit:4.13.2")
 }

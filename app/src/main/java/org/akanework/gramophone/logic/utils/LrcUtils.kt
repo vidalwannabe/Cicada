@@ -3,7 +3,6 @@ package org.akanework.gramophone.logic.utils
 import android.os.Parcelable
 import android.util.Log
 import androidx.annotation.OptIn
-import androidx.annotation.VisibleForTesting
 import androidx.media3.common.Metadata
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
@@ -71,8 +70,7 @@ object LrcUtils {
      *  - [offset:] tag in header (ref Wikipedia)
      * We completely ignore all ID3 tags from the header as MediaStore is our source of truth.
      */
-    @VisibleForTesting
-    fun parseLrcString(lrcContent: String, trim: Boolean): MutableList<MediaStoreUtils.Lyric> {
+    internal fun parseLrcString(lrcContent: String, trim: Boolean): MutableList<MediaStoreUtils.Lyric> {
         val timeMarksRegex = "\\[(\\d{2}:\\d{2})([.:]\\d+)?]".toRegex()
         val wordTimeMarksRegex = "<(\\d{2}:\\d{2})([.:]\\d+)?>".toRegex()
         val labelRegex = "(?![\\d<])(\\d+|v\\d+|bg|F|M|D):(\\s?|.*:\\d)".toRegex()

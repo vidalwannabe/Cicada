@@ -1,27 +1,25 @@
 # Cicada player
 
-The release UI uses Android Views. The debug launcher also includes Cicada Gallery, a Compose screen that previews real library rows, lyrics, volume and artwork against local sample data. It doesn't need an active playback session.
+Cicada uses Jetpack Compose for the library, settings and playback panels. The debug launcher also includes Cicada Gallery, which previews artwork, volume, lyrics and track rows using local sample data without a playback session.
 
 ## Where to make a change
 
 | Change | Location | Keep stable |
 | --- | --- | --- |
 | Library tap or play all | core/playback/PlaybackController, PlaybackConnection, QueueStart | Preserve shuffle and repeat on individual taps. Shuffle-all seeks after setting items. |
-| Mini player | ui/components/PlayerBottomSheet | Collect only while started. The activity owns the Media3 connection. |
-| Expanded layout | layout/full_player and layout-land/full_player | Edit shared player_* include files once. Keep parent layout parameters in each orientation. |
-| Artwork | ui/components/background/PlayerArtwork, BlendArtwork, BlendView | Avoid duplicate decode during rapid changes. Stop work on detach. |
+| Mini player | ui/compose/player/PlayerHost | Collect only while started. The activity owns the Media3 connection. |
+| Expanded layout | ui/compose/player/FullPlayer | Check shared controls in portrait and landscape. |
+| Artwork | ui/compose/player/ArtworkBackdrop and ui/components/background/BlendArtwork | Avoid duplicate decoding during rapid changes. Keep animation tied to the active panel. |
 | Current track and timer | core/playback/SessionDetails | Await replies without blocking. Discard stale sessions. |
-| Progress and favorite stars | ui/components/controls and LibraryViewModel | Keep scrubbing separate from the media clock. Rendering a favorite must never write it. |
-| Queue | ui/components/queue | Map shuffled rows to underlying player indices. Duplicate songs are valid. |
-| Lyrics | ui/components/lyrics | Keep time selection independent of highlighting, scrolling and gesture handling. |
-| Cards and sorting | ui/adapters/MediaCardBinding and LibraryOrder | Preserve native and pinned ordering. |
+| Progress and favorite stars | ui/compose/player and LibraryViewModel | Keep scrubbing separate from the media clock. Rendering a favorite must never write it. |
+| Queue | ui/compose/player and ui/components/queue/QueueSnapshot | Map shuffled rows to underlying player indices. Duplicate songs are valid. |
+| Lyrics | ui/compose/player and ui/components/lyrics | Keep time selection independent of highlighting, scrolling and gesture handling. |
+| Cards and sorting | ui/compose/library and ui/adapters/LibraryOrder | Preserve native and pinned ordering. |
 | Typography, spacing, color, timing | values/cicada_design.xml, values/colors.xml, values-night and designsystem/CicadaMotion | Preserve existing day and night overrides. |
 
-FullBottomSheet coordinates the current panels and gestures. The library uses LiveData, the playback connection exposes StateFlow and the expanded view listens to Media3 for timeline changes. The 100 ms position clock updates only progress and lyrics. Keep frame-level animation local to the view.
+PlayerHost coordinates the mini player, expanded panel and gestures. The library uses LiveData, and the playback connection exposes the Media3 session as a StateFlow. Keep position updates scoped to progress and lyrics, and keep frame-level animation local to the composable that draws it.
 
 ## Regression checks
-
-Run `python3 tools/check_player_layouts.py` to compare the original XML trees against the shared layouts. This checks the structural refactor against commit 22b64a8e622f. Change the reference when intentionally redesigning. The comparison does not render pixels.
 
 Unit tests cover queue order, selection, library sorting, timestamp boundaries, overlapping voices and progress. The local release entry point is `./build.sh`. The gallery is debug-only.
 

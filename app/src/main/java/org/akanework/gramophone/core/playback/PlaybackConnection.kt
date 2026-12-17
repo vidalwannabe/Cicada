@@ -115,12 +115,23 @@ internal class PlaybackConnection(
     }
 
     override fun next() {
-        active.value?.seekToNextMediaItem()
+        val player = active.value ?: return
+        if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+        else if (player.mediaItemCount > 0) {
+            player.pause()
+            player.seekToDefaultPosition(player.currentTimeline.getFirstWindowIndex(player.shuffleModeEnabled))
+        }
     }
 
     override fun enqueueNext(items: List<MediaItem>) {
         val player = active.value ?: return
-        player.addMediaItems(player.currentMediaItemIndex + 1, items)
+        if (items.isEmpty()) return
+        if (player.mediaItemCount == 0) {
+            player.setMediaItems(items)
+            player.prepare()
+        } else {
+            player.addMediaItems(player.currentMediaItemIndex + 1, items)
+        }
     }
 
     override fun playFrom(items: List<MediaItem>, index: Int) {

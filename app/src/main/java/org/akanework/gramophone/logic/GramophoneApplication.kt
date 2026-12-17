@@ -31,7 +31,6 @@ import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
-import androidx.preference.PreferenceManager
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -68,15 +67,13 @@ class GramophoneApplication : Application(), SingletonImageLoader.Factory, Threa
         super.onCreate()
 
         if (BuildConfig.DEBUG) {
-            // Use StrictMode to find anti-pattern issues
+            // Android 17 on Galaxy devices can write framework preferences during
+            // startup. Log violations so a modal StrictMode dialog cannot block
+            // the media permission prompt.
             StrictMode.setThreadPolicy(
                 ThreadPolicy.Builder()
                     .detectAll().permitDiskReads() // permit disk reads due to media3 setMetadata() TODO extra player thread
                     .penaltyLog()
-                    .apply {
-                        // Keep interactive diagnostics for local development only.
-                        if (BuildConfig.RELEASE_TYPE != "CI") penaltyDialog()
-                    }
                     .build())
             StrictMode.setVmPolicy(
                 VmPolicy.Builder()
@@ -86,7 +83,7 @@ class GramophoneApplication : Application(), SingletonImageLoader.Factory, Threa
 
         // This is a separate thread to avoid disk read on main thread and improve startup time
         Thread {
-            val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+            val prefs = appPreferences()
             // Set application theme when launching.
             when (prefs.getString("theme_mode", "0")) {
                 "0" -> {

@@ -1,0 +1,12 @@
+<resources>
+    <string name="select_songs">Select</string>
+    <string name="select_all_songs">Select All</string>
+    <string name="clear_song_selection">Deselect All</string>
+    <string name="cancel_song_selection">Cancel</string>
+    <string name="favorite_selection">Favorite All</string>
+    <string name="favorites_saved">Added to Favorites</string>
+    <string name="favorites_failed">Could not save favorites</string>
+    <string name="selection_queued">Added to the queue</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="one_song_selected">1 selected</string>
+</resources>
