@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -23,6 +22,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.ui.res.*
@@ -176,7 +178,7 @@ private fun LibraryActions.AlbumPage(album: Store.Album, list: LazyListState) {
     val year = album.albumYear?.takeIf { it > 0 }
     val info = if (description == null || genre == null || label == null || year == null)
         catalogInfo(album.coverModel().catalog?.takeIf { it.album != null }) else null
-    LazyColumn(Modifier.fillMaxSize(), state = list,
+    LazyColumn(Modifier.fillMaxSize().aboutFooter(list), state = list,
         contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 22.dp)) {
         item("album-header") {
             MediaHeader(album.label(), tracks, cover = { Artwork(album.coverModel(), it,
@@ -207,11 +209,11 @@ private fun LibraryActions.AlbumPage(album: Store.Album, list: LazyListState) {
         }
         item { ReleaseSummary(tracks, label ?: info?.label) }
         (description ?: info?.description)?.let { note ->
-            item { AboutSection(album.label(), note, description == null) }
+            item(key = ABOUT_SECTION) { AboutSection(album.label(), note, description == null) }
         }
         homeSection(R.string.album_versions, versions.isNotEmpty()) { HomeAlbumShelf(versions) }
-        if (more.isNotEmpty() && !album.artist.isNullOrBlank()) item {
-            Section(stringResource(R.string.more_by_artist, album.artist.orEmpty()), 24.dp)
+        homeSection(R.string.more_by_artist, more.isNotEmpty() && !album.artist.isNullOrBlank(),
+            titleArgument = album.artist) {
             HomeAlbumShelf(more)
         }
         homeSection(R.string.home_suggestions, related.albums.isNotEmpty()) { HomeAlbumShelf(related.albums) }
@@ -300,6 +302,23 @@ private fun ReleaseSummary(tracks: List<MediaItem>, label: String? = null) {
     }
 }
 
+internal const val ABOUT_SECTION = "about"
+
+// Continue the last section's surface through the player inset and any
+// remaining viewport space. An album can also have shelves after its bio.
+@Composable
+internal fun Modifier.aboutFooter(list: LazyListState): Modifier {
+    val color = MaterialTheme.colorScheme.surfaceContainer
+    return drawBehind {
+        val layout = list.layoutInfo
+        val last = layout.visibleItemsInfo.lastOrNull() ?: return@drawBehind
+        if (last.key == ABOUT_SECTION && last.index == layout.totalItemsCount - 1) {
+            val y = (last.offset + last.size).toFloat().coerceAtLeast(0f)
+            if (y < size.height) drawRect(color, Offset(0f, y), Size(size.width, size.height - y))
+        }
+    }
+}
+
 @Composable
 internal fun AboutSection(title: String, note: String?, online: Boolean, details: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(PageMargin)) {
@@ -328,12 +347,9 @@ private fun LibraryActions.GenrePage(tracks: List<MediaItem>) {
     }
     val artists = remember(artistItems, added) { artistItems.appearingIn(added).sortedByDescending { it.second }.map { it.first } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
-        item { Section(stringResource(R.string.category_songs)) }
-        item { TrackShelf(songs) }
-        item { Section(stringResource(R.string.category_albums)) }
-        item { GroupShelf(albums) }
-        item { Section(stringResource(R.string.category_artists)) }
-        item { GroupShelf(artists) }
+        homeSection(R.string.category_songs, songs.isNotEmpty()) { TrackShelf(songs) }
+        homeSection(R.string.category_albums, albums.isNotEmpty()) { HomeAlbumShelf(albums) }
+        homeSection(R.string.category_artists, artists.isNotEmpty()) { ArtistShelf(artists) }
     }
 }
 
@@ -359,27 +375,6 @@ internal fun LibraryActions.TrackShelf(tracks: List<MediaItem>, artistPage: Bool
                             showDivider = index < end - 1)
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LibraryActions.GroupShelf(groups: List<Store.Item>) {
-    CardShelf(spacing = 8.dp, inset = PageMargin) { cardWidth ->
-        items(groups) { item ->
-            if (item is Store.Album) {
-                AlbumGridCard(item, Modifier.width(cardWidth))
-            } else {
-                val count = item.songList.size
-                GridCard(
-                    item.label(),
-                    pluralStringResource(R.plurals.songs, count, count),
-                    if (item is Store.Artist) item.portrait() else item.songList.firstOrNull()?.cover(),
-                    Modifier.width(cardWidth).musicTap { open(item.route()) },
-                    fallback = R.drawable.ic_default_cover_artist,
-                    artist = item is Store.Artist
-                )
             }
         }
     }

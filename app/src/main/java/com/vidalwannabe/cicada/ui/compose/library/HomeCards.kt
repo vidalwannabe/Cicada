@@ -2,7 +2,6 @@ package com.vidalwannabe.cicada.ui.compose.library
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,16 +39,15 @@ internal fun LibraryActions.HomeArtistCard(artist: Store.Artist, width: Dp) {
 internal fun LibraryActions.HomeUnfinishedCard(album: Store.Album, width: Dp) {
     var expanded by remember(album) { mutableStateOf(false) }
     val artist = remember(album) { album.creditedArtists().joinToString(", ") }
-    val shape = RoundedCornerShape(10.dp)
     Box(Modifier.width(width)) {
         Column(Modifier.musicTap(
             onLongClick = { expanded = true }, onClick = { open(album.route()) }
         )) {
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(GridCoverShape)) {
                 Artwork(album.coverModel(),
                     Modifier.matchParentSize())
                 MusicIconButton(R.drawable.ic_apple_play, R.string.home_resume_album,
-                    Modifier.align(Alignment.BottomStart).padding(7.dp), diameter = 36.dp,
+                    Modifier.align(Alignment.BottomStart).padding(7.dp), diameter = 32.dp,
                     glyph = 18.dp, tint = Color.Black, background = Color.White.copy(.88f)) { resumeAlbum(album) }
             }
             CardCaption(album.label(), artist.ifEmpty { stringResource(R.string.unknown_artist) })

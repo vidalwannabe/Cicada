@@ -82,15 +82,11 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             HomeTrackCards(feed.recentlyPlayed)
         }
         homeSection(R.string.home_made_for_you, mixes.isNotEmpty()) {
-            HomePortraitShelf { width ->
+            CardShelf { width ->
                 items(mixes) { mix -> MixCard(mix, width) }
             }
         }
-        homeSection(R.string.radio_stations, feed.recommendations.discovery.isNotEmpty()) {
-            Column(Modifier.padding(horizontal = PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PersonalStations(feed)
-            }
-        }
+        personalStations(feed, includeYours = true, actions = this@Home)
         seed?.mediaMetadata?.artist?.let { artist ->
             homeSection(R.string.home_because, related.albums.isNotEmpty(), titleArgument = artist.toString()) {
                 HomeAlbumShelf(related.albums)
@@ -100,7 +96,7 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             MoodShelf(feed.recommendations)
         }
         homeSection(R.string.home_playlists, savedPlaylists.isNotEmpty()) {
-            CardShelf(10.dp, PageMargin) { width ->
+            CardShelf { width ->
                 items(savedPlaylists) { playlist ->
                     Box(Modifier.width(width)) {
                         GroupRow(playlist, Layout.GRID, shelf = true) {
@@ -114,7 +110,7 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             TrackShelf(songs, quickFavorite = true)
         }
         homeSection(R.string.home_unfinished_business, feed.unfinished.isNotEmpty()) {
-            HomePortraitShelf { cardWidth ->
+            CardShelf { cardWidth ->
                 items(feed.unfinished) { album -> HomeUnfinishedCard(album, cardWidth) }
             }
         }
@@ -122,16 +118,10 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             HomeTrackCards(topTracks)
         }
         homeSection(R.string.music_favorite_artists, savedArtists.isNotEmpty()) {
-            CardShelf(10.dp, PageMargin) { width ->
-                items(savedArtists) { HomeArtistCard(it, width) }
-            }
+            ArtistShelf(savedArtists)
         }
         homeSection(artistTitle, artists.isNotEmpty()) {
-            CardShelf(10.dp, PageMargin) { cardWidth ->
-                items(artists) { artist ->
-                    HomeArtistCard(artist, cardWidth)
-                }
-            }
+            ArtistShelf(artists)
         }
         homeSection(albumTitle, albums.isNotEmpty()) {
             HomeAlbumShelf(albums)
@@ -143,11 +133,7 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             HomeAlbumShelf(feed.recentlyAdded)
         }
         homeSection(R.string.home_new_faces, feed.newFaces.isNotEmpty()) {
-            CardShelf(spacing = 8.dp, inset = PageMargin, visibleColumns = 3) { cardWidth ->
-                items(feed.newFaces) { artist ->
-                    HomeArtistCard(artist, cardWidth)
-                }
-            }
+            ArtistShelf(feed.newFaces)
         }
         feed.recommendations.replays.firstOrNull()?.let { period ->
             homeSection(R.string.replay_title, onAction = { open(Route(Page.REPLAY)) }) {

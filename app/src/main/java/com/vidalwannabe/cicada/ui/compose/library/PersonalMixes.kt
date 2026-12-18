@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.vidalwannabe.cicada.ui.compose.coverBlur
@@ -111,31 +112,33 @@ internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
     val artists = remember(mix.tracks) {
         mix.tracks.asSequence().mapNotNull { it.mediaMetadata.artist?.toString() }.distinct().take(6).joinToString(", ")
     }
-    Box(Modifier.width(width).heightIn(min = width * 1.33f).clip(RoundedCornerShape(12.dp))
-        .background(mix.base).musicTap(onClick = { playback.playAll(mix.tracks, shuffle = false) })) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            for (i in 0..3) {
-                val center = Offset(w * (i % 2), h * (i * .32f - .06f))
-                drawRect(Brush.radialGradient(
-                    0f to mix.base, .45f to mix.glow, .7f to mix.glow.copy(.48f),
-                    1f to Color.Transparent, center = center, radius = w * .76f
-                ))
+    val title = stringResource(mix.title)
+    val typeSize = with(LocalDensity.current) { (width * .137f).toSp() }
+    Column(Modifier.width(width).musicTap { playback.playAll(mix.tracks, shuffle = false) }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(GridCoverShape).background(mix.base)) {
+            Canvas(Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                for (i in 0..3) {
+                    val center = Offset(w * (i % 2), h * (i * .32f - .06f))
+                    drawRect(Brush.radialGradient(
+                        0f to mix.base, .45f to mix.glow, .7f to mix.glow.copy(.48f),
+                        1f to Color.Transparent, center = center, radius = w * .76f
+                    ))
+                }
+            }
+            Artwork(mix.tracks.first().cover(), Modifier.matchParentSize().graphicsLayer { alpha = .24f },
+                colorFilter = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) })
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.33f), Color.Transparent))))
+            Column(Modifier.padding(width * .08f)) {
+                Text(stringResource(R.string.app_name), color = Color.White, fontWeight = FontWeight.SemiBold,
+                    fontSize = typeSize * .55f, lineHeight = typeSize * .65f)
+                Text(title, Modifier.padding(top = width * .065f),
+                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = typeSize,
+                    lineHeight = typeSize * 1.05f, letterSpacing = typeSize * -.03f, maxLines = 4,
+                    overflow = TextOverflow.Ellipsis)
             }
         }
-        Artwork(mix.tracks.first().cover(), Modifier.matchParentSize().graphicsLayer { alpha = .24f },
-            colorFilter = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) })
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.33f), Color.Transparent))))
-        Column(Modifier.padding(18.dp)) {
-            Text(stringResource(R.string.app_name), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Text(stringResource(mix.title), Modifier.padding(top = 14.dp, bottom = width / 3),
-                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 33.sp,
-                lineHeight = 34.sp, letterSpacing = (-1).sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(.30f))
-            .heightIn(min = width / 3).padding(10.dp), contentAlignment = Alignment.Center) {
-            Caption(artists.ifBlank { stringResource(R.string.unknown_artist) }, lines = 3)
-        }
+        CardCaption(title, artists.ifBlank { stringResource(R.string.unknown_artist) })
     }
 }

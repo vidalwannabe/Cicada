@@ -29,21 +29,23 @@ internal fun LazyListScope.homeSection(
     onAction: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    if (visible) {
-        item(key = title) {
-            Column {
-                val label = if (titleArgument == null) stringResource(title) else stringResource(title, titleArgument)
-                Row(Modifier.padding(horizontal = PageMargin).padding(top = 23.dp, bottom = 9.dp)
-                    .then(if (onAction == null) Modifier else Modifier.musicTap(onClick = onAction)),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, Modifier.weight(1f, fill = false), style = musicTypography.headlineSmall)
-                    if (onAction != null) androidx.compose.material3.Icon(painterResource(R.drawable.ic_disclosure),
-                        null, Modifier.padding(start = 3.dp).size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                content()
-            }
-        }
+    if (!visible) return
+    item(key = title) {
+        val label = if (titleArgument == null) stringResource(title) else stringResource(title, titleArgument)
+        ShelfHeading(label, onAction)
+        content()
+    }
+}
+
+@Composable
+internal fun ShelfHeading(title: String, onAction: (() -> Unit)? = null) {
+    Row(Modifier.padding(horizontal = PageMargin).padding(top = 23.dp, bottom = 9.dp)
+        .then(if (onAction == null) Modifier else Modifier.musicTap(onClick = onAction)),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f, fill = false), style = musicTypography.headlineSmall)
+        if (onAction != null) androidx.compose.material3.Icon(painterResource(R.drawable.ic_disclosure),
+            null, Modifier.padding(start = 3.dp).size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -55,25 +57,23 @@ internal fun HomePortraitShelf(content: LazyListScope.(Dp) -> Unit) {
 }
 
 @Composable
-internal fun LibraryActions.HomeAlbumShelf(
-    albums: List<Store.Album>,
-    rows: Int = 1,
-    visibleColumns: Int = 2
-) {
-    val columns = remember(albums, rows) { albums.chunked(rows) }
-    CardShelf(spacing = 10.dp, inset = PageMargin, visibleColumns = visibleColumns) { cardWidth ->
-        items(columns) { column ->
-            Column(Modifier.width(cardWidth)) {
-                column.forEach { album -> AlbumGridCard(album, Modifier.fillMaxWidth(), shelf = true) }
-            }
-        }
+internal fun LibraryActions.HomeAlbumShelf(albums: List<Store.Album>) {
+    CardShelf { width ->
+        items(albums) { album -> AlbumGridCard(album, Modifier.width(width), shelf = true) }
+    }
+}
+
+@Composable
+internal fun LibraryActions.ArtistShelf(artists: List<Store.Artist>) {
+    CardShelf { width ->
+        items(artists) { artist -> HomeArtistCard(artist, width) }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibraryActions.HomeTrackCards(tracks: List<MediaItem>) {
-    CardShelf(spacing = 10.dp, inset = PageMargin) { cardWidth ->
+    CardShelf { cardWidth ->
         itemsIndexed(tracks) { index, track ->
             val metadata = track.mediaMetadata
             Box(Modifier.width(cardWidth).trackMenuAnchor(track).musicTap(

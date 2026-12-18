@@ -7,8 +7,8 @@ import com.vidalwannabe.cicada.ui.MainActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.ui.graphics.graphicsLayer
@@ -20,6 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -95,7 +99,7 @@ internal fun LibraryActions.NewMusic(feed: HomeFeed) {
             MoodShelf(feed.recommendations)
         }
         homeSection(R.string.home_new_faces, feed.newFaces.isNotEmpty()) {
-            CardShelf(12.dp, PageMargin, 3) { width -> items(feed.newFaces) { HomeArtistCard(it, width) } }
+            ArtistShelf(feed.newFaces)
         }
     }
 }
@@ -122,7 +126,7 @@ private data class Station(
 
 private fun MainActivity.tunedStations(engine: Recommendations, moods: Boolean): List<Station> =
     if (moods) engine.moods.map { (mood, tracks) ->
-        Station(getString(mood.titleRes), tracks, tracks.first().cover(), stationColor(mood.ordinal), mood = mood)
+        Station(getString(mood.titleRes), tracks, null, mood.accent(), mood = mood)
     } else engine.decades.map { (year, tracks) ->
         Station(getString(R.string.decade_title, year), tracks, tracks.first().cover(), stationColor(year / 10))
     }
@@ -173,13 +177,7 @@ internal fun LibraryActions.Radio(feed: HomeFeed) {
     val hero = Station(stringResource(R.string.radio_yours), yours, yours.first().cover(), Color(0xff6658d3))
     LazyColumn(contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 24.dp)) {
         item { RadioHero(hero) { tune(hero) } }
-        homeSection(R.string.radio_stations) {
-            Column(Modifier.padding(horizontal = PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.radio_local), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PersonalStations(feed)
-            }
-        }
+        personalStations(feed, includeYours = false, actions = this@Radio)
         homeSection(R.string.radio_by_artist, artists.isNotEmpty()) { StationShelf(artists) { tune(it) } }
         homeSection(R.string.radio_by_genre, genres.isNotEmpty()) { StationShelf(genres) { tune(it) } }
         homeSection(R.string.radio_by_mood, engine.moods.isNotEmpty(), onAction = { open(Route(Page.MOODS)) }) {
@@ -191,15 +189,17 @@ internal fun LibraryActions.Radio(feed: HomeFeed) {
     }
 }
 
-@Composable
-internal fun LibraryActions.PersonalStations(feed: HomeFeed) {
-    val choices = listOf(R.string.radio_discovery to feed.recommendations.discovery,
-        R.string.radio_favorites to feed.favorites)
-    choices.forEachIndexed { i, (label, tracks) ->
-        if (tracks.isNotEmpty()) {
-            val station = Station(stringResource(label), tracks, tracks.first().cover(), stationColor(i + 1))
-            StationWideCard(station.title, station) { tune(station) }
+internal fun LazyListScope.personalStations(feed: HomeFeed, includeYours: Boolean, actions: LibraryActions) {
+    val choices = listOfNotNull(
+        if (includeYours) R.string.radio_yours to feed.recommendations.yours else null,
+        R.string.radio_discovery to feed.recommendations.discovery,
+        R.string.radio_favorites to feed.favorites
+    ).filter { it.second.isNotEmpty() }
+    homeSection(R.string.radio_stations, choices.isNotEmpty()) {
+        val stations = choices.mapIndexed { index, (label, tracks) ->
+            Station(stringResource(label), tracks, tracks.first().cover(), stationColor(index))
         }
+        StationShelf(stations) { actions.tune(it) }
     }
 }
 
@@ -242,23 +242,8 @@ private fun RadioHero(station: Station, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StationWideCard(title: String, station: Station, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(14.dp)).musicTap(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically) {
-        StationArtwork(station, Modifier.size(84.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(pluralStringResource(R.plurals.songs, station.tracks.size, station.tracks.size), Modifier.padding(top = 3.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(painterResource(R.drawable.ic_apple_play), null, Modifier.padding(end = 16.dp).size(21.dp), tint = MaterialTheme.colorScheme.primary)
-    }
-}
-
-@Composable
 private fun StationShelf(stations: List<Station>, onPlay: (Station) -> Unit) {
-    CardShelf(10.dp, PageMargin) { width ->
+    CardShelf { width ->
         items(stations, key = { it.title + it.tracks.firstOrNull()?.mediaId.orEmpty() }) { station ->
             StationCard(station, Modifier.width(width)) { onPlay(station) }
         }
@@ -278,14 +263,78 @@ private fun StationCard(station: Station, modifier: Modifier, onPlay: () -> Unit
 
 @Composable
 private fun StationArtwork(station: Station, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(12.dp))) {
+    Box(modifier.clip(GridCoverShape)) {
         Canvas(Modifier.matchParentSize()) {
-            drawRect(Brush.linearGradient(listOf(station.accent, station.accent.copy(.48f), Color(0xff131329)), Offset.Zero, Offset(size.width, size.height)))
-            drawCircle(Brush.radialGradient(listOf(Color.White.copy(.62f), Color.Transparent), Offset(size.width*.76f,size.height*.22f), size.width*.78f), size.width*.78f, Offset(size.width*.76f,size.height*.22f))
+            drawRect(Brush.linearGradient(listOf(station.accent, Color(0xff15112e)), Offset.Zero,
+                Offset(size.width * .15f, size.height * 1.25f)))
+            station.mood?.let { drawMood(it, station.accent) }
         }
         station.art?.let { Artwork(it, Modifier.matchParentSize(), fallback = R.drawable.ic_default_cover_artist) }
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.38f)))))
-        Icon(painterResource(R.drawable.ic_radio), null, Modifier.align(Alignment.BottomEnd).padding(10.dp).size(20.dp), tint = Color.White)
+        if (station.mood == null) {
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.38f)))))
+            Icon(painterResource(R.drawable.ic_radio), null, Modifier.align(Alignment.BottomEnd).padding(10.dp).size(20.dp), tint = Color.White)
+        }
+    }
+}
+
+// A song can match several moods. Give the stations their own artwork
+// instead of repeating the same first album across the row.
+private fun Mood.accent() = when (this) {
+    Mood.ENERGY -> Color(0xffff5429)
+    Mood.WORKOUT -> Color(0xff00b790)
+    Mood.HAPPY -> Color(0xffffb000)
+    Mood.CHILL -> Color(0xff14bada)
+    Mood.RELAX -> Color(0xff63c4aa)
+    Mood.FOCUS -> Color(0xff5367ee)
+    Mood.SLEEP -> Color(0xff5542a8)
+    Mood.LATE_NIGHT -> Color(0xff7939b1)
+    Mood.SAD -> Color(0xff3884d9)
+    Mood.ROMANCE -> Color(0xffe93b75)
+}
+
+private fun DrawScope.drawMood(mood: Mood, accent: Color) {
+    val side = size.minDimension
+    val highlight = when (mood) {
+        Mood.ENERGY, Mood.HAPPY -> Color(0xffffed8b)
+        Mood.WORKOUT, Mood.RELAX -> Color(0xffd8ff88)
+        else -> Color.White
+    }
+    val ink = Brush.verticalGradient(listOf(highlight, accent), 0f, side)
+    when (mood) {
+        Mood.ENERGY, Mood.HAPPY -> {
+            val rays = if (mood == Mood.ENERGY) 6 else 9
+            repeat(rays) { i ->
+                rotate(i * 180f / rays) {
+                    drawRect(ink, Offset(side * .426f, 0f), Size(side * .148f, side))
+                }
+            }
+            drawCircle(highlight, side * .21f)
+        }
+        Mood.WORKOUT, Mood.CHILL, Mood.RELAX -> {
+            val path = Path()
+            val rise = if (mood == Mood.WORKOUT) side * .32f else side * .13f
+            repeat(3) { i ->
+                val y = side * (.1f + .31f * i)
+                path.moveTo(0f, y + rise)
+                path.lineTo(center.x, y)
+                path.lineTo(side, y + rise)
+                path.lineTo(side, y + rise + .16f * side)
+                path.lineTo(center.x, y + .16f * side)
+                path.lineTo(0f, y + rise + .16f * side)
+                path.close()
+            }
+            drawPath(path, ink)
+        }
+        else -> {
+            val rings = if (mood == Mood.FOCUS) 4 else 2
+            repeat(rings) { i ->
+                val radius = side * (.47f - i * .112f)
+                rotate(i * 180f) {
+                    drawCircle(Brush.verticalGradient(listOf(highlight, accent),
+                        center.y - radius, center.y + radius), radius)
+                }
+            }
+        }
     }
 }
 

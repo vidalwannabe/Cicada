@@ -3,7 +3,7 @@ package com.vidalwannabe.cicada.ui.compose.player
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -136,7 +136,8 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
                         // between lyrics. Keep the outgoing slot until scrolling settles.
                         AnimatedVisibility(selected,
                             enter = expandVertically(tween(230), expandFrom = Alignment.Top) + fadeIn(tween(160)),
-                            exit = fadeOut(tween(CicadaMotion.LYRIC_SCROLL_MS.toInt()))) {
+                            exit = shrinkVertically(tween(230, delayMillis = CicadaMotion.LYRIC_SCROLL_MS.toInt()),
+                                shrinkTowards = Alignment.Top)) {
                             Box(Modifier.fillMaxWidth().padding(horizontal = margin, vertical = 10.dp)) {
                                 Instrumental(line, position)
                             }

@@ -29,6 +29,7 @@ import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 internal enum class Layout { COMPACT_LIST, LIST, GRID, ARTIST_LIST }
 
 internal val PageMargin = 20.dp
+internal val GridCoverShape = RoundedCornerShape(6.dp)
 internal val LocalFavorites = compositionLocalOf { emptySet<String>() }
 internal val LocalCurrentTrack = compositionLocalOf<String?> { null }
 internal val LocalAlbumFavorites = compositionLocalOf { emptySet<String>() }
@@ -276,7 +277,7 @@ internal fun GridCard(
     artist: Boolean = false,
     shelf: Boolean = false
 ) {
-    val shape = if (artist) CircleShape else RoundedCornerShape(6.dp)
+    val shape = if (artist) CircleShape else GridCoverShape
     Column(if (shelf) modifier else modifier.padding(top = 6.dp, bottom = 10.dp)) {
         Artwork(artwork, Modifier.fillMaxWidth().aspectRatio(1f).clip(shape)
             .border(0.5.dp, colorResource(R.color.contrast_colorOutline), shape), fallback = fallback)

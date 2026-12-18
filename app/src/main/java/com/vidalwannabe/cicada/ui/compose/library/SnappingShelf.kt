@@ -23,45 +23,41 @@ internal fun SnappingShelf(
     content: LazyListScope.(Dp) -> Unit
 ) = Shelf(cardWidth, spacing, inset, content = content)
 
+// All horizontal media collections share the same leading edge, gutter and
+// preview. Fixed widths are reserved for feature banners and track columns.
 @Composable
-internal fun CardShelf(
-    spacing: Dp,
-    inset: Dp,
-    visibleColumns: Int = 2,
-    content: LazyListScope.(Dp) -> Unit
-) = Shelf(null, spacing, inset, visibleColumns, content)
+internal fun CardShelf(content: LazyListScope.(Dp) -> Unit) =
+    Shelf(null, 10.dp, PageMargin, content)
+
+internal data class ShelfLayout(val card: Int, val start: Int, val end: Int)
+
+internal fun shelfLayout(width: Int, gap: Int, inset: Int, columns: Int, fixed: Int? = null): ShelfLayout {
+    // Keep a 24% preview of the next card even when the collection is short.
+    val available = (width - inset - columns * gap).coerceAtLeast(1)
+    val card = (fixed ?: (available / (columns + .24)).toInt()).coerceIn(1, width.coerceAtLeast(1))
+    val start = inset.coerceAtMost((width - card).coerceAtLeast(0))
+    val viewport = width - start - if (fixed != null) start else 0
+    val fit = ((viewport + gap) / (card + gap)).coerceAtLeast(1)
+    val count = if (fixed == null) fit.coerceAtMost(columns) else fit
+    // End at a snap position using the same integer pixels as LazyRow.
+    val end = (width - start - count * card - (count - 1) * gap).coerceAtLeast(0)
+    return ShelfLayout(card, start, end)
+}
 
 @Composable
 private fun Shelf(
     cardWidth: Dp?,
     spacing: Dp,
     inset: Dp,
-    visibleColumns: Int = 2,
     content: LazyListScope.(Dp) -> Unit
 ) {
     val state = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val (effectiveWidth, padding) = with(LocalDensity.current) {
             val width = constraints.maxWidth
-            val gap = spacing.roundToPx()
-            val columnCount = maxOf(visibleColumns, (width / 185.dp.toPx()).toInt())
-            val preferredInset = inset.roundToPx()
-            val gapsBeforePreview = columnCount * gap
-            val leadingInset = if (cardWidth != null) preferredInset
-                else preferredInset.coerceAtMost(
-                    (width - gapsBeforePreview - columnCount - 1).coerceAtLeast(0)
-                )
-            // Include a 24% preview of the next card in the width budget.
-            val preferredCard = cardWidth?.roundToPx()
-                ?: ((width - leadingInset - gapsBeforePreview) / (columnCount + 0.24)).toInt()
-            val card = preferredCard.coerceIn(1, width.coerceAtLeast(1))
-            val start = leadingInset.coerceAtMost((width - card).coerceAtLeast(0))
-            val available = if (cardWidth != null) width - 2 * start else width - start
-            val columnsThatFit = ((available + gap) / (card + gap)).coerceAtLeast(1)
-            val columns = if (cardWidth != null) columnsThatFit else columnsThatFit.coerceAtMost(columnCount)
-            // Make the scroll limit a snap position, using the same pixel rounding as LazyRow.
-            val end = (width - start - columns * card - (columns - 1) * gap).coerceAtLeast(0)
-            card.toDp() to PaddingValues(start = start.toDp(), end = end.toDp())
+            val columns = maxOf(2, (width / 185.dp.toPx()).toInt())
+            val layout = shelfLayout(width, spacing.roundToPx(), inset.roundToPx(), columns, cardWidth?.roundToPx())
+            layout.card.toDp() to PaddingValues(start = layout.start.toDp(), end = layout.end.toDp())
         }
         LazyRow(
             modifier = Modifier.fillMaxWidth(),

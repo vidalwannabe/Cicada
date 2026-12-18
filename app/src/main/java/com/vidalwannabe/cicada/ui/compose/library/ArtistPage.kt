@@ -87,7 +87,7 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
         else Color.Black.copy(.32f), label = "Artist button surface")
     val selection = LocalSongSelection.current
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().aboutFooter(list), state = list, contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
             item("portrait") {
                 BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
                     val height = (maxWidth * 1.03f).coerceAtMost(480.dp)
@@ -111,30 +111,25 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                 }
             }
             if (latest != null && artist.albumList.size > 1) item {
-                Section(stringResource(R.string.artist_latest), 21.dp)
-                Box(Modifier.padding(horizontal = PageMargin)) {
-                    GroupRow(latest, Layout.LIST) { open(latest.route()) }
-                }
+                ShelfHeading(stringResource(R.string.artist_latest))
+                GroupRow(latest, Layout.LIST) { open(latest.route()) }
             }
-            if (songs.isNotEmpty()) item {
-                Section(stringResource(R.string.home_top_songs), 21.dp)
+            homeSection(R.string.home_top_songs, songs.isNotEmpty()) {
                 TrackShelf(songs, artistPage = true)
             }
             (titles.keys + releases.keys.sorted()).forEach { type ->
                 releases[type]?.let { albums ->
                     item(key = type) {
-                        Section(titles[type]?.let { stringResource(it) } ?: type.replaceFirstChar { it.titlecase() }, 24.dp)
+                        ShelfHeading(titles[type]?.let { stringResource(it) } ?: type.replaceFirstChar { it.titlecase() })
                         HomeAlbumShelf(albums)
                     }
                 }
             }
             homeSection(R.string.artist_appears, guestAlbums.isNotEmpty()) { HomeAlbumShelf(guestAlbums) }
             homeSection(R.string.artist_similar, related.artists.isNotEmpty()) {
-                CardShelf(10.dp, PageMargin, 3) { width ->
-                    items(related.artists.size) { HomeArtistCard(related.artists[it], width) }
-                }
+                ArtistShelf(related.artists)
             }
-            if (info != null || bio != null) item {
+            if (info != null || bio != null) item(key = ABOUT_SECTION) {
                 Spacer(Modifier.height(24.dp))
                 AboutSection(name, bio ?: info?.description, bio == null) {
                     info?.country?.let { DetailField(R.string.catalog_artist_from, it) }
