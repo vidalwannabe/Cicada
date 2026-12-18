@@ -577,6 +577,7 @@ class CicadaPlaybackService : MediaLibraryService(), MediaSessionService.Listene
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        playCounts.transition(reason)
         loadLyrics(mediaItem)
     }
 

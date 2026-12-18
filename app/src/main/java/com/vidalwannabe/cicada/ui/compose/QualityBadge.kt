@@ -13,20 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.vidalwannabe.cicada.R
-
-internal enum class Quality { LOSSLESS, ATMOS }
-
-internal fun qualityOf(mime: String?, codec: String? = null): Quality? {
-    val type = mime?.lowercase()
-    return when {
-        type == "audio/eac3-joc" || codec.equals("ec+3", true) -> Quality.ATMOS
-        type in setOf("audio/flac", "audio/x-flac", "audio/alac", "audio/x-alac", "audio/true-hd") ||
-            codec.equals("alac", true) || codec.equals("flac", true) -> Quality.LOSSLESS
-        else -> null
-    }
-}
-
-internal fun MediaItem.quality() = qualityOf(localConfiguration?.mimeType ?: mediaMetadata.extras?.getString("AudioMime"))
+import com.vidalwannabe.cicada.core.playback.Quality
+import com.vidalwannabe.cicada.core.playback.quality
 
 @Composable
 internal fun commonQuality(tracks: List<MediaItem>) = remember(tracks) {

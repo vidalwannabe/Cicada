@@ -1,5 +1,8 @@
 package com.vidalwannabe.cicada.ui.compose.player
 
+import com.vidalwannabe.cicada.core.playback.Quality
+import com.vidalwannabe.cicada.core.playback.qualityOf
+import com.vidalwannabe.cicada.core.playback.quality
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent

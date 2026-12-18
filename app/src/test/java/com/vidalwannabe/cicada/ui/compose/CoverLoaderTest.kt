@@ -1,5 +1,7 @@
 package com.vidalwannabe.cicada.ui.compose
 
+import com.vidalwannabe.cicada.core.playback.Quality
+import com.vidalwannabe.cicada.core.playback.qualityOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
