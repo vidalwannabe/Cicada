@@ -69,8 +69,10 @@ internal data class HomeFeed(
 
 @Composable
 internal fun LibraryData.homeFeed(): HomeFeed {
-    val albums = library.albumItemList.observeValue().orEmpty()
-    val artists = library.artistItemList.observeValue().orEmpty()
+    val albumSnapshot = library.albumItemList.observeValue()
+    val artistSnapshot = library.artistItemList.observeValue()
+    val albums = albumSnapshot.orEmpty()
+    val artists = artistSnapshot.orEmpty()
     val snapshot = library.mediaItemList.observeValue()
     val tracks = snapshot.orEmpty()
     val preferences = remember(activity) { activity.appPreferences() }
@@ -108,7 +110,10 @@ internal fun LibraryData.homeFeed(): HomeFeed {
         }
     }
 
-    val catalog by produceState<HomeCatalog?>(null, albums, artists) {
+    val catalog by produceState<HomeCatalog?>(null, albumSnapshot, artistSnapshot) {
+        // A missing snapshot is still loading. Publishing an empty ranking here
+        // lets later shelves become the initial scroll anchor on a cold start.
+        if (albumSnapshot == null || artistSnapshot == null) return@produceState
         value = withContext(Dispatchers.Default) { rankCatalog(albums, artists) }
     }
     val service = remember(activity) { ListenBrainz.get(activity) }
@@ -124,14 +129,16 @@ internal fun LibraryData.homeFeed(): HomeFeed {
         shelves
     } else null
     val listening by produceState<HomeListening?>(
-        null, tracks, artists, favoriteTracks, favoriteAlbums, playCounts, suggestionSeed
+        null, snapshot, artistSnapshot, favoriteTracks, favoriteAlbums, playCounts, suggestionSeed
     ) {
+        if (snapshot == null || artistSnapshot == null) return@produceState
         val counts = playCounts ?: return@produceState
         value = withContext(Dispatchers.Default) {
             rankListening(tracks, artists, favoriteTracks, favoriteAlbums, counts, suggestionSeed, favoriteIds)
         }
     }
-    val history by produceState<HomeHistory?>(null, tracks, albums, playCounts) {
+    val history by produceState<HomeHistory?>(null, snapshot, albumSnapshot, playCounts) {
+        if (snapshot == null || albumSnapshot == null) return@produceState
         val counts = playCounts ?: return@produceState
         value = withContext(Dispatchers.Default) { rankHistory(tracks, albums, counts) }
     }

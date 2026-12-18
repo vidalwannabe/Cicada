@@ -39,7 +39,7 @@ internal fun LazyListScope.homeSection(
     if (visible) {
         item(key = title) {
             Column {
-                Column(Modifier.padding(start = PageMargin, top = 23.dp, end = PageMargin, bottom = if (title == R.string.home_picks) 2.dp else 9.dp)) {
+                Column(Modifier.padding(start = PageMargin, top = 23.dp, end = PageMargin, bottom = 9.dp)) {
                     Row(Modifier.then(if (onAction == null) Modifier else Modifier.musicTap(onClick = onAction)),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(title), Modifier.weight(1f, fill = false), style = musicTypography.headlineSmall)

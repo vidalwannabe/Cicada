@@ -55,21 +55,26 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
         R.string.lb_albums, feed.remote?.albums)
     LazyColumn(Modifier.fillMaxSize(), state = listState,
         contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 12.dp)) {
-        feed.profileNotice?.let { message ->
-            item(key = "listenbrainz-status") {
-                Text(stringResource(message), Modifier.padding(horizontal = PageMargin).padding(top = 16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            }
-        }
-        homeSection(R.string.home_picks, picks.isNotEmpty()) {
-            HomePortraitShelf { width ->
-                itemsIndexed(picks) { index, album ->
-                    val label = when {
-                        album in feed.newReleases -> R.string.home_pick_release
-                        index % 2 == 0 && album in feed.whereYouveBeen -> R.string.listen_again
-                        else -> R.string.home_album_pick
+        // This first item stays in place as local and remote shelves arrive.
+        // Its top padding is also the gap between the Home title and the feed.
+        item(key = R.string.home_picks) {
+            Column(Modifier.padding(top = 12.dp)) {
+                feed.profileNotice?.let { message ->
+                    Text(stringResource(message), Modifier.padding(horizontal = PageMargin).padding(bottom = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                }
+                if (picks.isNotEmpty()) {
+                    Section(stringResource(R.string.home_picks), top = 0.dp)
+                    HomePortraitShelf { width ->
+                        itemsIndexed(picks) { index, album ->
+                            val label = when {
+                                album in feed.newReleases -> R.string.home_pick_release
+                                index % 2 == 0 && album in feed.whereYouveBeen -> R.string.listen_again
+                                else -> R.string.home_album_pick
+                            }
+                            PickCard(album, width, label)
+                        }
                     }
-                    PickCard(album, width, label)
                 }
             }
         }
