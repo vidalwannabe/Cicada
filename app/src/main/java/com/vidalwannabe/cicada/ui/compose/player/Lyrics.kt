@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,7 +60,8 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
                 ?: LyricsSynchronizer.scrollTarget(lines, cues, now, -1) ?: 0
         })
         val view = LocalView.current
-        val motion = remember { VerseMotion() }
+        val density = LocalDensity.current.density
+        val motion = remember(density) { VerseMotion(density) }
         val timed = remember { lines.any { it.startTimestamp != null } }
         val duet = remember { lines.any(Lyric::otherSpeaker) }
         var touching by remember { mutableStateOf(false) }
@@ -67,12 +69,14 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
         var browsing by remember { mutableStateOf(false) }
         var generation by remember { mutableIntStateOf(0) }
         var requestedLine by remember { mutableIntStateOf(-1) }
-        val position = lyricPosition(player, playing && timed) {
+        val position = remember(player) { mutableLongStateOf(player.currentPosition) }
+        val interval by remember(position) { derivedStateOf { timeline.interval(position.longValue) } }
+        val active = remember(interval) { timeline.visible(interval) }
+        val sweeping = active.any { lines[it].content.isBlank() || lines[it].wordTimestamps.isNotEmpty() }
+        SyncLyricPosition(player, playing && timed, position, timeline.nextChange(interval), sweeping) {
             browsing = false
             generation++
         }
-        val interval by remember { derivedStateOf { timeline.interval(position.value) } }
-        val active = remember(interval) { timeline.visible(interval) }
         LaunchedEffect(dragging, touching) {
             if (dragging) browsing = true
             if (!dragging && !touching && browsing) {
@@ -80,7 +84,7 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
                 browsing = false
             }
         }
-        LaunchedEffect(interval, touching, browsing, requestedLine, generation) {
+        LaunchedEffect(interval, touching, browsing, requestedLine, generation, motion) {
             if (!timed || touching || browsing) return@LaunchedEffect
             if (requestedLine >= 0 && requestedLine !in active) {
                 requestedLine = -1

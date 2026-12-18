@@ -19,11 +19,15 @@ import com.vidalwannabe.cicada.logic.CicadaPlaybackService
 import com.vidalwannabe.cicada.ui.components.lyrics.LyricClock
 import com.vidalwannabe.cicada.ui.compose.MusicEase
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-internal fun lyricPosition(player: MediaController, playing: Boolean, onSeek: () -> Unit): State<Long> {
-    val state = remember(player) { mutableLongStateOf(player.currentPosition) }
+internal fun SyncLyricPosition(
+    player: MediaController, playing: Boolean, state: MutableLongState,
+    nextCue: Long?, sweeping: Boolean, onSeek: () -> Unit
+) {
     val clock = remember(player) { LyricClock() }
     val seek by rememberUpdatedState(onSeek)
     fun sample(nanos: Long, jump: Boolean) {
@@ -44,21 +48,30 @@ internal fun lyricPosition(player: MediaController, playing: Boolean, onSeek: ()
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    LaunchedEffect(player, playing) {
+    LaunchedEffect(player, playing, sweeping, nextCue.takeUnless { sweeping }) {
         var last = System.nanoTime()
-        sample(last, true)
-        while (playing) withFrameNanos { frame ->
-            if (frame - last >= 160_000_000L) {
-                last = frame
-                sample(frame, false)
-            } else state.longValue = clock.at(frame)
+        sample(last, false)
+        while (playing) {
+            if (!sweeping) delay(clock.idleMillis(nextCue, System.nanoTime()))
+            withFrameNanos { frame ->
+                if (frame - last >= LyricClock.SAMPLE_MS * 1_000_000L) {
+                    last = frame
+                    sample(frame, false)
+                } else state.longValue = clock.at(frame)
+            }
         }
     }
-    return state
 }
 
 @Stable
-internal class VerseMotion {
+internal class VerseMotion(density: Float) {
+    // Reuse the platform blur effects across visible lines. Half-pixel steps
+    // keep the transition smooth without allocating a shader per line and frame.
+    private val focusEffects = Array<RenderEffect?>((2.1f * density * 2f).roundToInt() + 1) { index ->
+        if (index == 0) null else BlurEffect(index / 2f, index / 2f, TileMode.Decal)
+    }
+    fun effect(px: Float) = focusEffects[(px * 2f).roundToInt().coerceIn(focusEffects.indices)]
+
     private var distance by mutableFloatStateOf(0f)
     private var progress by mutableFloatStateOf(1f)
     var focus by mutableIntStateOf(-1)
@@ -102,18 +115,14 @@ internal fun Modifier.verseMotion(
     val target = when {
         selected -> 1f
         browsing -> .76f
-        else -> (.64f - rank.coerceAtMost(5) * .043f)
+        else -> (.62f - rank.coerceAtMost(5) * .043f)
     }
     val ink by animateFloatAsState(target, tween(245), label = "Verse emphasis")
     val scale by animateFloatAsState(if (selected || browsing) 1f else .961f,
         spring(.84f, 225f), label = "Verse scale")
-    val blur = if (browsing || selected || rank <= 1) 0f else (rank * .45f).coerceAtMost(2.1f)
+    val blur = if (browsing || selected) 0f else (rank * .65f).coerceAtMost(2.1f)
     val radius by animateFloatAsState(with(LocalDensity.current) { blur.dp.toPx() },
         tween(245), label = "Verse focus")
-    // A scroll changes only translation. Reuse the blur across those frames.
-    val effect by remember {
-        derivedStateOf { if (radius < .5f) null else BlurEffect(radius, radius, TileMode.Decal) }
-    }
     return graphicsLayer {
         compositingStrategy = CompositingStrategy.ModulateAlpha
         transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, .5f)
@@ -121,7 +130,7 @@ internal fun Modifier.verseMotion(
         scaleY = scale
         alpha = ink
         translationY = motion.trailingOffset(index)
-        renderEffect = effect
+        renderEffect = motion.effect(radius)
     }
 }
 

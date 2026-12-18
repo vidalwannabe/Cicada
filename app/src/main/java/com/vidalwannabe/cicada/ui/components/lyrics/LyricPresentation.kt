@@ -41,6 +41,8 @@ internal class LyricTimeline(private val lines: List<Lyric>) {
 
     fun visible(interval: Int) = if (interval == 0) emptyList()
         else LyricsSynchronizer.activeLines(lines, changes[interval - 1])
+
+    fun nextChange(interval: Int) = changes.getOrNull(interval)
 }
 
 /** Interpolate between real transport samples. Correct small reporting jitter
@@ -53,11 +55,23 @@ internal class LyricClock {
     fun at(nanos: Long): Long =
         anchorMs + ((nanos - anchorNanos).coerceAtLeast(0L) * rate / 1_000_000.0).toLong()
 
+    /** Plain timed lines can sleep until the next cue or transport sample.
+     * Reserve a frame for the transition and interpolate through word sweeps. */
+    fun idleMillis(nextCue: Long?, nanos: Long): Long {
+        if (nextCue == null || rate <= 0f) return SAMPLE_MS
+        val remaining = (nextCue - at(nanos)).coerceAtLeast(0L)
+        return ((remaining / rate).toLong() - 16L).coerceIn(0L, SAMPLE_MS)
+    }
+
     fun sample(positionMs: Long, nanos: Long, speed: Float, seek: Boolean = false) {
         val drift = at(nanos) - positionMs
         val correction = if (!seek && speed > 0f && rate == speed && drift in -80L..80L) drift * 3 / 4 else 0L
         anchorMs = (positionMs + correction).coerceAtLeast(0L)
         anchorNanos = nanos
         rate = speed
+    }
+
+    companion object {
+        const val SAMPLE_MS = 160L
     }
 }

@@ -14,14 +14,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -33,6 +33,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
+import kotlin.math.roundToInt
 
 @Composable
 internal fun FullPlayer(
@@ -133,9 +136,9 @@ internal fun FullPlayer(
             val stage: @Composable () -> Unit = {
                 PlayerStage(item, panel, playing, compact, shrink, floatingArtwork, onArtworkFrame,
                     restore = { setPanel(Panel.Album) },
-                    header = { fraction ->
+                    header = { fraction, inset ->
                         Crossfade(item, animationSpec = tween(180), label = "Track credits") { song ->
-                            TrackHeader(activity, song, trackAction, artistAction, fraction)
+                            TrackHeader(activity, song, trackAction, artistAction, fraction, inset)
                         }
                     }
                 ) { current ->
@@ -174,11 +177,11 @@ internal fun FullPlayer(
 private fun PlayerStage(
     item: MediaItem, panel: Panel, playing: Boolean, compact: Boolean, shrink: Boolean,
     floating: Boolean, artworkFrame: (LayoutCoordinates, () -> Float) -> Unit,
-    restore: () -> Unit, header: @Composable (Float) -> Unit, body: @Composable (Panel) -> Unit
+    restore: () -> Unit, header: @Composable (State<Float>, Dp) -> Unit, body: @Composable (Panel) -> Unit
 ) {
-    val progress by animateFloatAsState(if (panel == Panel.Album) 0f else 1f,
+    val progress = animateFloatAsState(if (panel == Panel.Album) 0f else 1f,
         tween(CicadaMotion.PANEL_TRANSITION_MS.toInt(), easing = MusicEase), label = "Artwork to header")
-    val scale by animateFloatAsState(when {
+    val scale = animateFloatAsState(when {
         panel != Panel.Album -> 1f
         !playing -> CicadaMotion.ARTWORK_PAUSED_SCALE
         shrink -> CicadaMotion.ARTWORK_SCRUB_SCALE
@@ -191,37 +194,52 @@ private fun PlayerStage(
         val small = maxOf(if (compact) 49.dp else 72.dp, with(density) { 38.sp.toDp() + 2.dp })
         val bottom = maxOf(if (compact) 68.dp else 86.dp, headerHeight + 12.dp)
         val large = minOf(maxWidth - 48.dp, maxHeight - bottom, 550.dp).coerceAtLeast(1.dp)
-        val width = lerp(large, small, progress)
-        val x = lerp((maxWidth - large) / 2, side, progress)
-        val y = lerp((maxHeight - large - bottom).coerceAtLeast(0.dp) * .34f, 0.dp, progress)
-        val shape = RoundedCornerShape(lerp(10.dp, 6.dp, progress))
+        // The decoded cover and its measured size stay fixed while the title and controls
+        // move. Both the panel transition and the floating mini player use the same scale.
+        val coverScale = remember(large, small, progress, scale) {
+            { lerp(1f, small / large, progress.value) * scale.value }
+        }
+        val centerX = (maxWidth - large) / 2
+        val centerY = (maxHeight - large - bottom).coerceAtLeast(0.dp) * .34f
+        val compactOffset = (small - large) / 2
         // Preserve the outgoing panel through its exit, even if the destination is the album.
         var previous by remember { mutableStateOf(panel) }
         if (panel != Panel.Album) SideEffect { previous = panel }
         val page = if (panel == Panel.Album) previous else panel
-        if (progress > 0f && page != Panel.Album) {
+        val showBody by remember { derivedStateOf { progress.value > 0f } }
+        if (showBody && page != Panel.Album) {
             Crossfade(page, Modifier.fillMaxSize().padding(top = small + if (compact) 6.dp else 14.dp)
                 .graphicsLayer {
-                    alpha = (progress * 1.7f - .7f).coerceIn(0f, 1f)
-                    translationY = (1f - progress) * 38.dp.toPx()
+                    alpha = (progress.value * 1.7f - .7f).coerceIn(0f, 1f)
+                    translationY = (1f - progress.value) * 38.dp.toPx()
                 }, tween(225), label = "Lyrics and queue") { body(it) }
         }
         val hit = if (panel == Panel.Album) Modifier else Modifier.musicTap(onClick = restore)
-        Box(Modifier.offset(x, y).size(width).onGloballyPositioned { artworkFrame(it) { scale } }
+        Box(Modifier.offset {
+                val t = progress.value
+                IntOffset(lerp(centerX, side + compactOffset, t).roundToPx(),
+                    lerp(centerY, compactOffset, t).roundToPx())
+            }.size(large).onGloballyPositioned { artworkFrame(it, coverScale) }
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val t = progress.value
+                val ratio = coverScale()
+                scaleX = ratio
+                scaleY = ratio
+                shape = RoundedCornerShape(lerp(10.dp, 6.dp, t) / ratio)
+                shadowElevation = lerp(18.dp, 4.dp, t).toPx() / ratio
+                clip = true
                 alpha = if (floating) 0f else 1f
-            }.then(hit).shadow(if (panel == Panel.Album) 18.dp else 4.dp, shape).clip(shape)) {
+            }.then(hit)) {
             Crossfade(item.cover(), Modifier.fillMaxSize(), tween(260), label = "Current song") { cover ->
                 Artwork(cover, Modifier.fillMaxSize(), stringResource(if (panel == Panel.Album)
                     R.string.dialog_album else R.string.player_tap_cover))
             }
         }
-        val headerY = lerp(maxHeight - bottom / 2 - headerHeight / 2, (small - headerHeight) / 2, progress)
-        Box(Modifier.fillMaxWidth().offset(y = headerY).height(headerHeight)
-            .padding(start = side + (small + 12.dp) * progress, end = side - 7.dp), Alignment.CenterStart) {
-            header(progress)
+        val headerY = maxHeight - (bottom + headerHeight) / 2
+        Box(Modifier.fillMaxWidth().offset {
+            IntOffset(0, lerp(headerY, (small - headerHeight) / 2, progress.value).roundToPx())
+        }.height(headerHeight).padding(start = side, end = side - 7.dp), Alignment.CenterStart) {
+            header(progress, small + 12.dp)
         }
     }
 }
@@ -232,7 +250,8 @@ private fun TrackHeader(
     item: MediaItem,
     action: (MediaItem) -> Unit,
     artistAction: (String) -> Unit,
-    fraction: Float
+    fraction: State<Float>,
+    compactInset: Dp
 ) {
     val library = activity.libraryViewModel
     val artists = library.trackArtistCredits(library.indexedTrack(item.mediaId) ?: item)
@@ -241,15 +260,26 @@ private fun TrackHeader(
     val id = item.mediaId.toLongOrNull()
     val saved = remember(playlists, id) { id != null && DatabaseUtils.isFavourite(id, library) }
     var favorite by remember(id, saved) { mutableStateOf(saved) }
-    val textSize = lerp(20f, 16f, fraction).sp
-    val textLine = lerp(24f, 19f, fraction).sp
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).layout { measurable, bounds ->
+            val t = fraction.value
+            val ratio = lerp(1f, .8f, t)
+            val x = (compactInset * t).roundToPx().coerceAtMost(bounds.maxWidth)
+            val width = ((bounds.maxWidth - x) / ratio).roundToInt()
+            val text = measurable.measure(bounds.copy(minWidth = width, maxWidth = width))
+            layout(bounds.maxWidth, text.height) {
+                text.placeRelativeWithLayer(x, 0) {
+                    transformOrigin = TransformOrigin(if (layoutDirection == LayoutDirection.Ltr) 0f else 1f, .5f)
+                    scaleX = ratio
+                    scaleY = ratio
+                }
+            }
+        }) {
             Text(item.mediaMetadata.title?.toString().orEmpty(), Modifier.basicMarquee(),
-                primary, textSize, lineHeight = textLine, fontWeight = FontWeight.SemiBold, letterSpacing = (-.45).sp, maxLines = 1)
+                primary, 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.45).sp, maxLines = 1)
             key(item.mediaId) {
                 val openArtist by rememberUpdatedState(artistAction)
                 val credits = remember(artists, unknownArtist) {
@@ -268,7 +298,7 @@ private fun TrackHeader(
                     }
                 }
                 Text(credits, Modifier.clipToBounds().horizontalScroll(rememberScrollState()),
-                    secondary, textSize, lineHeight = textLine, letterSpacing = (-.45).sp, softWrap = false, maxLines = 1)
+                    secondary, 20.sp, lineHeight = 24.sp, letterSpacing = (-.45).sp, softWrap = false, maxLines = 1)
             }
         }
         PlayerButton(

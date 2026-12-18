@@ -13,7 +13,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -23,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import com.vidalwannabe.cicada.R
 
 internal val LocalBackdrop = staticCompositionLocalOf<GraphicsLayer?> { null }
@@ -37,18 +40,22 @@ internal fun Modifier.recordBackdrop(layer: GraphicsLayer) = drawWithContent {
 @Composable
 private fun BoxScope.BlurredLibrary(blur: Dp, saturation: Float, sampleAbove: Dp = 0.dp) {
     val layer = LocalBackdrop.current ?: return
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    val radius = with(LocalDensity.current) { blur.toPx() }
+    var viewport by remember { mutableStateOf(Rect.Zero) }
+    val radius = with(LocalDensity.current) { blur.toPx() / BLUR_SAMPLE }
     val effect = remember(radius, saturation) {
         val filter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(saturation) })
         AndroidEffect.createColorFilterEffect(filter,
             AndroidEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)).asComposeRenderEffect()
     }
-    Box(Modifier.matchParentSize().onGloballyPositioned { offset = it.positionInRoot() }
+    Box(Modifier.matchParentSize().onGloballyPositioned { viewport = Rect(it.positionInRoot(), it.size.toSize()) }
+        .blurBuffer()
         .graphicsLayer { renderEffect = effect; clip = true }
         .drawBehind {
-            if (!layer.isReleased && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-                translate(-offset.x, sampleAbove.toPx() - offset.y) { drawLayer(layer) }
+            val frame = viewport
+            if (!frame.isEmpty && !layer.isReleased && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                scale(size.width / frame.width, size.height / frame.height, pivot = Offset.Zero) {
+                    translate(-frame.left, sampleAbove.toPx() - frame.top) { drawLayer(layer) }
+                }
             }
         })
 }

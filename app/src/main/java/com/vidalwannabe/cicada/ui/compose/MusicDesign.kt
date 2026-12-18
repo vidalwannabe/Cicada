@@ -3,8 +3,8 @@ package com.vidalwannabe.cicada.ui.compose
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,10 +12,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -27,6 +33,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.vidalwannabe.cicada.R
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
 
 internal val Inter = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
@@ -60,24 +69,51 @@ internal val musicTypography = Typography(
 
 internal val MusicEase = CubicBezierEasing(.23f, .8f, .24f, 1f)
 
+/** Compose creates this indication lazily on the first interaction. Scrolling
+ * through a library no longer starts an animation and collector per tap target. */
+private data class TapFeedback(val pressedScale: Float) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): Modifier.Node = object : Modifier.Node(), DrawModifierNode {
+        private val pressure = Animatable(0f)
+        private val ink = Paint()
+
+        override fun onAttach() {
+            coroutineScope.launch {
+                pressure.snapTo(0f)
+                interactionSource.interactions.filterIsInstance<PressInteraction>().collectLatest { event ->
+                    if (event is PressInteraction.Press) {
+                        pressure.animateTo(1f, tween(100, easing = MusicEase))
+                    } else {
+                        // Scroll containers dispatch a quick tap's press and release together.
+                        if (event is PressInteraction.Release && pressure.value < .42f) pressure.snapTo(.42f)
+                        pressure.animateTo(0f, tween(165, easing = MusicEase))
+                    }
+                }
+            }
+        }
+
+        override fun ContentDrawScope.draw() {
+            val amount = pressure.value
+            if (amount == 0f) return drawContent()
+            ink.alpha = 1f - .29f * amount
+            scale(1f - (1f - pressedScale) * amount) {
+                drawContext.canvas.saveLayer(Rect(Offset.Zero, size), ink)
+                this@draw.drawContent()
+                drawContext.canvas.restore()
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 internal fun Modifier.musicTap(
     enabled: Boolean = true,
     scale: Float = .965f,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
-) = composed {
-    val source = remember { MutableInteractionSource() }
-    val down by source.collectIsPressedAsState()
-    val pressure by animateFloatAsState(if (down) 1f else 0f,
-        tween(if (down) 100 else 145, easing = MusicEase), label = "Touch release")
-    graphicsLayer {
-        scaleX = 1f - (1f - scale) * pressure
-        scaleY = scaleX
-        alpha = if (!enabled) .4f else 1f - .29f * pressure
-    }.combinedClickable(interactionSource = source, indication = null, role = Role.Button,
-        enabled = enabled, onLongClick = onLongClick, onClick = onClick)
-}
+) = (if (enabled) this else alpha(.4f)).combinedClickable(
+    interactionSource = null, indication = TapFeedback(scale), role = Role.Button,
+    enabled = enabled, onLongClick = onLongClick, onClick = onClick
+)
 
 @Composable
 internal fun MusicIconButton(

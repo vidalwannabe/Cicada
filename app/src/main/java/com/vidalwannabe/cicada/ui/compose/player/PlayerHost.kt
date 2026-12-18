@@ -137,7 +137,7 @@ internal fun PlayerHost(
     var dragProgress by remember { mutableStateOf<Float?>(null) }
     var settleFrom by remember { mutableStateOf<Float?>(null) }
     var velocity by remember { mutableFloatStateOf(0f) }
-    val dragging = dragProgress != null
+    val dragging by remember { derivedStateOf { dragProgress != null } }
     fun progress() = (dragProgress ?: settleFrom ?: fraction.value).coerceIn(0f, 1f)
     LaunchedEffect(expanded, dragging) {
         if (!dragging) {
@@ -277,7 +277,7 @@ internal fun PlayerHost(
                 val start = miniCover
                 val end = fullCover
                 if (start != null && end != null && end.width > 0f) {
-                    val shape = RoundedCornerShape(10.dp)
+                    val endRadius = if (panel == Panel.Album) 10.dp else 6.dp
                     Artwork(item.cover(), Modifier
                         .size(with(density) { end.width.toDp() })
                         .graphicsLayer {
@@ -290,7 +290,9 @@ internal fun PlayerHost(
                             scaleX = frame.width / end.width
                             scaleY = frame.height / end.height
                             transformOrigin = TransformOrigin(0f, 0f)
-                        }.clip(shape))
+                            shape = RoundedCornerShape(androidx.compose.ui.unit.lerp(5.dp, endRadius, progress()) / scaleX)
+                            clip = true
+                        })
                 }
             }
         }

@@ -23,6 +23,21 @@ class LyricPresentationTest {
         }
     }
 
+    @Test fun idleClockWakesBeforeNextBoundaryAtVariablePlaybackSpeeds() {
+        val timeline = LyricTimeline(listOf(Lyric(100, 200), Lyric(150, 300)))
+        assertEquals(100L, timeline.nextChange(timeline.interval(99)))
+        assertEquals(150L, timeline.nextChange(timeline.interval(100)))
+        assertEquals(201L, timeline.nextChange(timeline.interval(199)))
+        assertNull(timeline.nextChange(timeline.interval(301)))
+        val clock = LyricClock()
+        clock.sample(100, 0, 2f)
+        assertEquals(9L, clock.idleMillis(150, 0))
+        assertEquals(0L, clock.idleMillis(150, 24_000_000))
+        assertEquals(LyricClock.SAMPLE_MS, clock.idleMillis(10_000, 0))
+        clock.sample(200, 0, 0f)
+        assertEquals(LyricClock.SAMPLE_MS, clock.idleMillis(null, 0))
+    }
+
     @Test fun instrumentalDotsOnlyAppearInMeasuredSilence() {
         val lines = listOf(Lyric(3_000, 9_000, "First"), Lyric(4_000, 5_000, "Duet"),
             Lyric(10_000, 11_000, "Still singing"), Lyric(15_000, 19_000, "Last"))
