@@ -20,8 +20,13 @@ if ! "$emulator" -list-avds | grep -Fxq "$avd"; then
   exit 1
 fi
 ./gradlew --max-workers=2 ":app:assemble${variant^}"
-version=$(awk -F'"' '/versionName = "/ {print $2; exit}' app/build.gradle.kts)
-apk="app/build/outputs/apk/$variant/Cicada-$version-x86_64-$variant.apk"
+dir="app/build/outputs/apk/$variant"
+filename=$(awk -F'"' '$2 == "outputFile" && $4 ~ /-x86_64-/ { print $4; exit }' "$dir/output-metadata.json")
+apk="$dir/$filename"
+if [[ ! -f "$apk" ]]; then
+  echo "APK x86_64 não encontrado em $dir." >&2
+  exit 1
+fi
 device() { "$adb" -s "$serial" "$@"; }
 
 if ! "$adb" devices | awk '{print $1}' | grep -Fxq "$serial"; then

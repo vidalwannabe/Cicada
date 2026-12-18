@@ -1,5 +1,7 @@
 # Cicada 1.0
 
+> A partir do código 20, o nome de versão segue o formato `0.<versionCode>`. A atualização da versão 1.0 (19) para a 0.20 (20) mantém o pacote e a assinatura. O APK universal da 0.20 é `app/build/outputs/apk/release/cicada_0.20.apk`.
+
 O pacote Android é `com.vidalwannabe.cicada`. A versão 1.0 usa o código 19 e é instalada separadamente das versões com o identificador anterior. Os dados locais dessas versões não são transferidos automaticamente.
 
 ## Biblioteca

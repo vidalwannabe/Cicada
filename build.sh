@@ -24,12 +24,12 @@ export ORG_GRADLE_PROJECT_CICADA_RELEASE_STORE_PASSWORD="$(prop storePassword)"
 export ORG_GRADLE_PROJECT_CICADA_RELEASE_KEY_ALIAS="$(prop keyAlias)"
 export ORG_GRADLE_PROJECT_CICADA_RELEASE_KEY_PASSWORD="$(prop keyPassword)"
 
-VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-NAME="cicada_${VER}.apk"
-
 ./gradlew --max-workers=2 --no-daemon :app:assembleRelease
-APK="app/build/outputs/apk/release/$NAME"
-mv "app/build/outputs/apk/release/Cicada-${VER}-universal-release.apk" "$APK"
+dir=app/build/outputs/apk/release
+# Use o nome produzido pelo Gradle, inclusive quando versionName é calculado.
+version=$(awk -F'"' '$2 == "versionName" { print $4; exit }' "$dir/output-metadata.json")
+APK="$dir/cicada_${version}.apk"
+mv "$dir/Cicada-${version}-universal-release.apk" "$APK"
 
 echo "APK gerado em $PWD/$APK"
 

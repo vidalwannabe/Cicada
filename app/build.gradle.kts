@@ -55,8 +55,8 @@ android {
         applicationId = "com.vidalwannabe.cicada"
         minSdk = 31
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.0"
+        versionCode = 20
+        versionName = "0.$versionCode"
         buildConfigField(
             "String",
             "RELEASE_TYPE",
