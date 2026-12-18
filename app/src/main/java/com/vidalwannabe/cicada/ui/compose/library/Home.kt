@@ -91,9 +91,10 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
                 PersonalStations(feed)
             }
         }
-        if (related.albums.isNotEmpty() && seed?.mediaMetadata?.artist != null) item {
-            Section(stringResource(R.string.home_because, seed.mediaMetadata.artist.toString()), 24.dp)
-            HomeAlbumShelf(related.albums)
+        seed?.mediaMetadata?.artist?.let { artist ->
+            homeSection(R.string.home_because, related.albums.isNotEmpty(), titleArgument = artist.toString()) {
+                HomeAlbumShelf(related.albums)
+            }
         }
         homeSection(R.string.home_find_mood, feed.recommendations.moods.isNotEmpty(), onAction = { open(Route(Page.MOODS)) }) {
             MoodShelf(feed.recommendations)
@@ -102,7 +103,7 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             CardShelf(10.dp, PageMargin) { width ->
                 items(savedPlaylists) { playlist ->
                     Box(Modifier.width(width)) {
-                        GroupRow(playlist, Layout.GRID) {
+                        GroupRow(playlist, Layout.GRID, shelf = true) {
                             open(if (playlist.isSmartFavorites) Route(Page.FAVORITES) else playlist.route())
                         }
                     }

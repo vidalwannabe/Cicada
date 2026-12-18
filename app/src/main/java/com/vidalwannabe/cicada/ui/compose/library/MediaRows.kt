@@ -60,10 +60,11 @@ internal fun LibraryActions.GroupRow(
     item: Store.Item,
     layout: Layout,
     albumArtist: Boolean = false,
+    shelf: Boolean = false,
     onClick: () -> Unit = { open(item.route(albumArtist)) }
 ) {
     if (item is Store.Album && layout == Layout.GRID) {
-        AlbumGridCard(item, onClick = onClick)
+        AlbumGridCard(item, shelf = shelf, onClick = onClick)
         return
     }
     val title = item.label()
@@ -89,7 +90,7 @@ internal fun LibraryActions.GroupRow(
                     else R.drawable.ic_default_cover_playlist
                 else -> R.drawable.ic_default_cover
             },
-            artist = item is Store.Artist,
+            artist = item is Store.Artist, shelf = shelf,
             moreMenu = {
                 when (item) {
                     is Store.Album -> AlbumMenu(item, expanded) { expanded = false }
@@ -137,6 +138,7 @@ internal fun LibraryActions.TrackRow(
     hideArtist: Boolean = false,
     caption: String? = null,
     quickFavorite: Boolean = false,
+    showDivider: Boolean = layout != Layout.COMPACT_LIST || index != tracks.lastIndex,
     beforePlay: () -> Unit = {}
 ) {
     val track = tracks[index]
@@ -160,7 +162,7 @@ internal fun LibraryActions.TrackRow(
         },
         track = track,
         number = number,
-        showDivider = (layout != Layout.COMPACT_LIST || index != tracks.lastIndex))
+        showDivider = showDivider)
 }
 
 @Composable
@@ -178,6 +180,7 @@ private fun MediaRow(
     fallback: Int = R.drawable.ic_default_cover,
     showDivider: Boolean = true,
     artist: Boolean = false,
+    shelf: Boolean = false,
     moreMenu: @Composable () -> Unit = {}
 ) {
     val selection = LocalSongSelection.current
@@ -191,7 +194,7 @@ private fun MediaRow(
     if (layout == Layout.GRID) {
         val anchor = if (track == null) Modifier else Modifier.trackMenuAnchor(track)
         Box {
-            GridCard(title, subtitle, artwork, anchor.then(action), fallback, favorite, artist)
+            GridCard(title, subtitle, artwork, anchor.then(action), fallback, favorite, artist, shelf)
             if (editing) SelectionMark(checked, Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 8.dp))
             moreMenu()
         }
@@ -277,15 +280,20 @@ internal fun GridCard(
     Column(if (shelf) modifier else modifier.padding(top = 6.dp, bottom = 10.dp)) {
         Artwork(artwork, Modifier.fillMaxWidth().aspectRatio(1f).clip(shape)
             .border(0.5.dp, colorResource(R.color.contrast_colorOutline), shape), fallback = fallback)
-        Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f, fill = false), fontSize = 14.sp, lineHeight = 17.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (favorite) Icon(painterResource(R.drawable.ic_star_filled), null,
-                Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-        }
-        Text(subtitle, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = TextOverflow.Ellipsis)
+        CardCaption(title, subtitle, favorite)
     }
+}
+
+@Composable
+internal fun CardCaption(title: String, subtitle: String, favorite: Boolean = false) {
+    Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f, fill = false), fontSize = 14.sp, lineHeight = 17.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (favorite) Icon(painterResource(R.drawable.ic_star_filled), null,
+            Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+    }
+    Text(subtitle, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 1,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

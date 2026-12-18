@@ -258,9 +258,9 @@ private fun StationWideCard(title: String, station: Station, onClick: () -> Unit
 
 @Composable
 private fun StationShelf(stations: List<Station>, onPlay: (Station) -> Unit) {
-    androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    CardShelf(10.dp, PageMargin) { width ->
         items(stations, key = { it.title + it.tracks.firstOrNull()?.mediaId.orEmpty() }) { station ->
-            StationCard(station, Modifier.width(174.dp)) { onPlay(station) }
+            StationCard(station, Modifier.width(width)) { onPlay(station) }
         }
     }
 }
@@ -269,12 +269,10 @@ private fun StationShelf(stations: List<Station>, onPlay: (Station) -> Unit) {
 private fun StationCard(station: Station, modifier: Modifier, onPlay: () -> Unit) {
     Column(modifier.musicTap(onClick = onPlay)) {
         StationArtwork(station, Modifier.fillMaxWidth().aspectRatio(1f))
-        Text(if (station.artist) stringResource(R.string.radio_artist, station.title) else station.title,
-            Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(pluralStringResource(R.plurals.discovery_station_description, station.tracks.size, station.tracks.size),
-            Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CardCaption(
+            if (station.artist) stringResource(R.string.radio_artist, station.title) else station.title,
+            pluralStringResource(R.plurals.songs, station.tracks.size, station.tracks.size)
+        )
     }
 }
 

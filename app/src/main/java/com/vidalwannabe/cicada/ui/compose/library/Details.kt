@@ -1,15 +1,11 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -341,27 +337,27 @@ private fun LibraryActions.GenrePage(tracks: List<MediaItem>) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibraryActions.TrackShelf(tracks: List<MediaItem>, artistPage: Boolean = false, quickFavorite: Boolean = false) {
     if (tracks.isEmpty()) return
-    val rows = tracks.size.coerceAtMost(4)
-    val height = dimensionResource(R.dimen.list_height)
-    val state = rememberLazyGridState()
-    BoxWithConstraints {
-        val peek = if (tracks.size > rows) PageMargin * 2.65f else 0.dp
-        val columnWidth = maxWidth - peek
-        LazyHorizontalGrid(
-            GridCells.Fixed(rows), modifier = Modifier.fillMaxWidth().height(height * rows),
-            state = state,
-            contentPadding = PaddingValues(end = peek),
-            flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start)
-        ) {
-            items(tracks.size) { index ->
-                Box(Modifier.width(columnWidth)) {
-                    val meta = tracks[index].mediaMetadata
-                    val caption = if (artistPage) listOfNotNull(meta.albumTitle, meta.releaseYear?.toString()).joinToString(" · ") else null
-                    TrackRow(tracks, index, caption = caption, quickFavorite = quickFavorite)
+    val rows = 4
+    val columns = (tracks.size + rows - 1) / rows
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val peek = if (columns > 1) 48.dp else 0.dp
+        val visible = ((maxWidth - peek) / 320.dp).toInt().coerceIn(1, columns)
+        SnappingShelf((maxWidth - peek) / visible, spacing = 0.dp, inset = 0.dp) { width ->
+            items(columns) { column ->
+                val first = column * rows
+                val end = minOf(first + rows, tracks.size)
+                // Let the shared rows measure their labels at the user's font size.
+                Column(Modifier.width(width)) {
+                    for (index in first until end) {
+                        val meta = tracks[index].mediaMetadata
+                        val caption = if (artistPage) listOfNotNull(meta.albumTitle, meta.releaseYear?.toString())
+                            .joinToString(" · ").ifBlank { null } else null
+                        TrackRow(tracks, index, caption = caption, quickFavorite = quickFavorite,
+                            showDivider = index < end - 1)
+                    }
                 }
             }
         }

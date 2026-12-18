@@ -2,18 +2,14 @@ package com.vidalwannabe.cicada.ui.compose.library
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,40 +17,29 @@ import androidx.compose.runtime.*
 import androidx.media3.common.MediaItem
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
-import com.vidalwannabe.cicada.ui.compose.Artwork
 import com.vidalwannabe.cicada.ui.compose.musicTypography
 import com.vidalwannabe.cicada.ui.compose.cover
-import com.vidalwannabe.cicada.ui.compose.coverModel
 import com.vidalwannabe.cicada.ui.compose.musicTap
 import com.vidalwannabe.cicada.ui.compose.trackMenuAnchor
-import androidx.compose.ui.text.font.FontWeight
 
 internal fun LazyListScope.homeSection(
     @StringRes title: Int,
     visible: Boolean = true,
-    @StringRes subtitle: Int? = null,
+    titleArgument: String? = null,
     onAction: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     if (visible) {
         item(key = title) {
             Column {
-                Column(Modifier.padding(start = PageMargin, top = 23.dp, end = PageMargin, bottom = 9.dp)) {
-                    Row(Modifier.then(if (onAction == null) Modifier else Modifier.musicTap(onClick = onAction)),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(title), Modifier.weight(1f, fill = false), style = musicTypography.headlineSmall)
-                        if (onAction != null) androidx.compose.material3.Icon(painterResource(R.drawable.ic_disclosure),
-                            null, Modifier.padding(start = 3.dp).size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (subtitle != null) {
-                        Text(
-                            stringResource(subtitle),
-                            Modifier.padding(top = 2.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp
-                        )
-                    }
+                val label = if (titleArgument == null) stringResource(title) else stringResource(title, titleArgument)
+                Row(Modifier.padding(horizontal = PageMargin).padding(top = 23.dp, bottom = 9.dp)
+                    .then(if (onAction == null) Modifier else Modifier.musicTap(onClick = onAction)),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, Modifier.weight(1f, fill = false), style = musicTypography.headlineSmall)
+                    if (onAction != null) androidx.compose.material3.Icon(painterResource(R.drawable.ic_disclosure),
+                        null, Modifier.padding(start = 3.dp).size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 content()
             }
@@ -79,7 +64,7 @@ internal fun LibraryActions.HomeAlbumShelf(
     CardShelf(spacing = 10.dp, inset = PageMargin, visibleColumns = visibleColumns) { cardWidth ->
         items(columns) { column ->
             Column(Modifier.width(cardWidth)) {
-                column.forEach { album -> HomeAlbumCard(album, Modifier.fillMaxWidth()) }
+                column.forEach { album -> AlbumGridCard(album, Modifier.fillMaxWidth(), shelf = true) }
             }
         }
     }
@@ -99,9 +84,4 @@ internal fun LibraryActions.HomeTrackCards(tracks: List<MediaItem>) {
             }
         }
     }
-}
-
-@Composable
-private fun LibraryActions.HomeAlbumCard(album: Store.Album, modifier: Modifier = Modifier) {
-    AlbumGridCard(album, modifier, shelf = true)
 }
