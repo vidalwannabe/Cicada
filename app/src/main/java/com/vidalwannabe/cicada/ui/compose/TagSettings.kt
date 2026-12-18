@@ -1,6 +1,8 @@
 package com.vidalwannabe.cicada.ui.compose
 
 import android.content.SharedPreferences
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -78,8 +80,10 @@ private fun SeparatorOptions(title: Int, example: Int, values: List<String>, onC
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             choices.forEach { separator ->
                 val selected = separator in values
+                val fill by animateColorAsState(if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(.07f),
+                    tween(160), label = "Separator selection")
                 Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(.07f))
+                    .background(fill)
                     .toggleable(selected, role = Role.Checkbox) {
                         if (!it && input == separator) input = ""
                         presets = if (it) presets + separator else presets - separator

@@ -26,12 +26,14 @@ import com.vidalwannabe.cicada.R
 internal fun CicadaMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
+    inset: androidx.compose.ui.unit.Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
     val width = if (LocalDensity.current.fontScale > 1.15f) 320.dp else 278.dp
     DropdownMenu(
         expanded = expanded,
+        offset = androidx.compose.ui.unit.DpOffset(inset, 0.dp),
         onDismissRequest = onDismissRequest,
         modifier = Modifier.width(width)
             .border(.5.dp, colorResource(R.color.contrast_colorOutline), shape),

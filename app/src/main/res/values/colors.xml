@@ -6,8 +6,8 @@
     <color name="contrast_colorBackgroundElevated">#F2F2F7</color>
     <color name="contrast_colorBackgroundBottomNav">#FFFFFF</color>
     <color name="contrast_colorBackgroundContainer">#E5E5EA</color>
-    <color name="contrast_colorOnSurfaceFainted">#FF85858A</color>
-    <color name="contrast_colorOnSurfaceSecondary">#A33C3C43</color>
+    <color name="contrast_colorOnSurfaceFainted">#FF68686F</color>
+    <color name="contrast_colorOnSurfaceSecondary">#BF3C3C43</color>
     <color name="contrast_colorOutline">#0D000000</color>
     <color name="contrast_blendOverlayColor">#40000000</color>
 
@@ -35,7 +35,7 @@
     <color name="music_search">#FFEEEEF0</color>
     <color name="music_menu">#FAF4F4F6</color>
     <color name="music_glass">#BFFFFFFF</color>
-    <color name="music_tabs">#ACFAFAFA</color>
+    <color name="music_tabs">#C9FAFAFA</color>
     <color name="music_placeholder">#EEEEF0</color>
     <color name="music_placeholder_note">#C7C7CC</color>
 

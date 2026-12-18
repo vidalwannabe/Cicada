@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.ResolvedTextDirection
@@ -58,6 +59,9 @@ private fun Modifier.reveal(runs: List<WordRun>, clock: State<Long>) =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
         val waiting = Color.White.copy(.42f)
         val feather = 10.dp.toPx()
+        // Translate a cached shader with the active word instead of allocating one per frame.
+        val forward = Brush.horizontalGradient(listOf(Color.White, waiting), -feather, feather)
+        val reverse = Brush.horizontalGradient(listOf(waiting, Color.White), -feather, feather)
         onDrawWithContent {
             drawContent()
             val ms = clock.value
@@ -71,9 +75,10 @@ private fun Modifier.reveal(runs: List<WordRun>, clock: State<Long>) =
                     val part = lyricWordProgress(ms, run.start, run.end)
                     val advance = (area.width + feather * 2f) * part - feather
                     val edge = if (run.rtl) run.right - advance else run.left + advance
-                    val colors = if (run.rtl) listOf(waiting, Color.White) else listOf(Color.White, waiting)
-                    drawRect(Brush.horizontalGradient(colors, edge - feather, edge + feather),
-                        origin, area, blendMode = BlendMode.DstIn)
+                    translate(left = edge) {
+                        drawRect(if (run.rtl) reverse else forward, Offset(run.left - edge, run.top),
+                            area, blendMode = BlendMode.DstIn)
+                    }
                 }
             }
         }
@@ -93,7 +98,7 @@ internal fun Verse(
     }
     var measured by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
     val timed = selected && line.wordTimestamps.isNotEmpty()
-    val parts = remember(line, measured) { measured?.runs(line).orEmpty() }
+    val parts = if (timed) remember(line, measured) { measured?.runs(line).orEmpty() } else emptyList()
     val alignment = if (alignEnd) TextAlign.End else TextAlign.Start
     Text(line.content, Modifier.fillMaxWidth().then(if (timed && parts.isNotEmpty())
         Modifier.reveal(parts, position) else Modifier),
@@ -114,7 +119,7 @@ internal fun Instrumental(line: Lyric, position: State<Long>, active: Boolean) {
         // Inactive rests should not invalidate their display lists every frame.
         val ms = if (active) position.value else start
         val progress = lyricWordProgress(ms, start, end)
-        val fade = ((end - ms).toFloat() / 380f).coerceIn(0f, 1f)
+        val fade = ((end - ms).toFloat() / 380f).coerceIn(.36f, 1f)
         repeat(3) { index ->
             val phase = if (!active) 0f else sin(((ms - start) / 260.0 - index * .63)).toFloat()
             val lit = (progress * 3 - index).coerceIn(0f, 1f)

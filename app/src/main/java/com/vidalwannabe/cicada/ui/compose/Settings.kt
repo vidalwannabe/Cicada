@@ -1,6 +1,10 @@
 package com.vidalwannabe.cicada.ui.compose
 
 import android.content.Intent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.provider.DocumentsContract
@@ -99,6 +103,7 @@ internal fun Settings(activity: MainActivity, active: Boolean, close: () -> Unit
         Scaffold(
             modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = background,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 Column {
@@ -110,7 +115,7 @@ internal fun Settings(activity: MainActivity, active: Boolean, close: () -> Unit
                 }
             }
         ) { padding ->
-            val listModifier = Modifier.fillMaxSize().padding(padding)
+            val listModifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
             if (screen == SettingsPage.Blacklist) {
                 BlacklistSettings(activity, prefs, listModifier)
                 return@Scaffold
@@ -223,8 +228,8 @@ internal fun PreferenceRow(
             Icon(painterResource(icon), null, Modifier.padding(end = 12.dp).size(32.dp)
                 .background(tint, RoundedCornerShape(8.dp)).padding(5.dp), tint = Color.White)
         }
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
+        Column(Modifier.weight(1f).animateContentSize(tween(190, easing = MusicEase))) {
+            Text(title, style = musicTypography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             if (summary != null) {
                 Text(summary, Modifier.padding(top = 2.dp), fontSize = 14.sp, lineHeight = 18.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -280,7 +285,7 @@ private fun ThemeSetting(prefs: SharedPreferences) {
     Box {
         PreferenceRow(stringResource(R.string.settings_app_theme), summary = names.getOrNull(values.indexOf(theme)),
             onClick = { expanded = true })
-        CicadaMenu(expanded, onDismissRequest = { expanded = false }) {
+        CicadaMenu(expanded, onDismissRequest = { expanded = false }, inset = 16.dp) {
             names.forEachIndexed { index, name ->
                 MenuAction(text = { Text(name) }, checked = theme == values[index], onClick = {
                     expanded = false
@@ -333,10 +338,11 @@ private fun DurationFilter(prefs: SharedPreferences) {
             Text(changing.roundToInt().toString(), Modifier.padding(start = 16.dp),
                 fontSize = 15.sp, color = colorResource(R.color.md_theme_onSurfaceVariant))
         }
+        val label = stringResource(R.string.settings_mediastore_filter)
         Slider(
             value = changing,
             onValueChange = { changing = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).semantics { contentDescription = label },
             thumb = {
                 Box(Modifier.size(28.dp).graphicsLayer { shadowElevation = 4.dp.toPx(); shape = androidx.compose.foundation.shape.CircleShape }
                     .background(Color.White, androidx.compose.foundation.shape.CircleShape))

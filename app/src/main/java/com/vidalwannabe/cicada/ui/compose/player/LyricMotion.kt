@@ -107,12 +107,15 @@ internal fun Modifier.verseMotion(
     val ink by animateFloatAsState(target, tween(245), label = "Verse emphasis")
     val scale by animateFloatAsState(if (selected || browsing) 1f else .961f,
         spring(.84f, 225f), label = "Verse scale")
-    val blur = if (browsing || selected) 0f else (rank * .45f).coerceAtMost(2.1f)
+    val blur = if (browsing || selected || rank <= 1) 0f else (rank * .45f).coerceAtMost(2.1f)
     val radius by animateFloatAsState(with(LocalDensity.current) { blur.dp.toPx() },
         tween(245), label = "Verse focus")
     // A scroll changes only translation. Reuse the blur across those frames.
-    val effect = remember(radius) { if (radius < .5f) null else BlurEffect(radius, radius, TileMode.Decal) }
+    val effect by remember {
+        derivedStateOf { if (radius < .5f) null else BlurEffect(radius, radius, TileMode.Decal) }
+    }
     return graphicsLayer {
+        compositingStrategy = CompositingStrategy.ModulateAlpha
         transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, .5f)
         scaleX = scale
         scaleY = scale

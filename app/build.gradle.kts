@@ -116,6 +116,13 @@ android {
                 signingConfig = signingConfigs["release"]
             }
         }
+        create("optimized") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            // Reuse the emulator's library and permissions without release credentials.
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     // https://gitlab.com/IzzyOnDroid/repo/-/issues/491

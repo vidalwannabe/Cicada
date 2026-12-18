@@ -7,19 +7,21 @@ emulator="$ANDROID_HOME/emulator/emulator"
 avd=Cicada_API_31
 serial=emulator-5580
 activity=ui.MainActivity
+variant=optimized
 case "${1:-}" in
-  galeria) activity=gallery.CicadaGalleryActivity ;;
+  galeria) variant=debug; activity=gallery.CicadaGalleryActivity ;;
+  debug) variant=debug ;;
   "") ;;
-  *) echo "Uso: ./simular.sh [galeria]" >&2; exit 1 ;;
+  *) echo "Uso: ./simular.sh [debug|galeria]" >&2; exit 1 ;;
 esac
 
 if ! "$emulator" -list-avds | grep -Fxq "$avd"; then
   echo "Crie o dispositivo $avd com Android 12 x86_64 no SDK." >&2
   exit 1
 fi
-./gradlew --max-workers=2 :app:assembleDebug
+./gradlew --max-workers=2 ":app:assemble${variant^}"
 version=$(awk -F'"' '/versionName = "/ {print $2; exit}' app/build.gradle.kts)
-apk="app/build/outputs/apk/debug/Cicada-$version-x86_64-debug.apk"
+apk="app/build/outputs/apk/$variant/Cicada-$version-x86_64-$variant.apk"
 device() { "$adb" -s "$serial" "$@"; }
 
 if ! "$adb" devices | awk '{print $1}' | grep -Fxq "$serial"; then
