@@ -43,7 +43,7 @@ internal val LocalPlayerInset = compositionLocalOf { 0.dp }
 
 internal enum class Page(val categoryTitle: Int? = null) {
     ALBUM, ARTIST, ALBUM_ARTIST, GENRE, DATE, PLAYLIST, DETAILS, FAVORITES, RECENT,
-    MOODS, DECADES,
+    MOODS, DECADES, SMART(R.string.smart_playlists), SMART_LIST, REPLAY(R.string.replay_title),
     PLAYLISTS(R.string.category_playlists),
     ARTISTS(R.string.category_artists),
     ALBUMS(R.string.category_albums),
@@ -163,7 +163,7 @@ internal fun LibraryHost(
                             LibraryPage(stringResource(R.string.home_recently_played), back) {
                                 actions.Recent(feed)
                             }
-                        } else if (route.page.categoryTitle != null) {
+                        } else if (route.page.categoryTitle != null && route.page != Page.SMART && route.page != Page.REPLAY) {
                             actions.CategoryPage(route.page, back, backEnabled && path == stack)
                         } else {
                             CompositionLocalProvider(LocalRecommendations provides feed.recommendations) {

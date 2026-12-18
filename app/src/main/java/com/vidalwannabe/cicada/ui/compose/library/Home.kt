@@ -143,6 +143,11 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
                 }
             }
         }
+        feed.recommendations.replays.firstOrNull()?.let { period ->
+            homeSection(R.string.replay_title, onAction = { open(Route(Page.REPLAY)) }) {
+                ReplayCard(period) { open(Route(Page.REPLAY)) }
+            }
+        }
         homeSection(R.string.home_rediscover, feed.rediscover.isNotEmpty()) {
             HomeAlbumShelf(feed.rediscover)
         }

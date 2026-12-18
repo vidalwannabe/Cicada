@@ -321,6 +321,8 @@ private fun LazyListScope.behaviorSettings(activity: MainActivity, prefs: Shared
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = musicTypography.bodySmall)
         }
     }
+    item { PreferenceSwitch(prefs, com.vidalwannabe.cicada.core.playback.CONTINUE_QUEUE,
+        R.string.radio_autoplay, R.string.radio_autoplay_summary) }
     item { PreferenceSwitch(prefs, "autoplay", R.string.settings_play_on_launch, R.string.settings_play_on_launch_summary) }
     item { LyricsFolder(activity, prefs) }
     item { PreferenceSwitch(prefs, "trim_lyrics", R.string.settings_trim_lyrics) }

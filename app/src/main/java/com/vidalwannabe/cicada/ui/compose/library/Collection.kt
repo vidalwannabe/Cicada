@@ -28,6 +28,8 @@ import com.vidalwannabe.cicada.ui.compose.*
 
 private val categories = listOf(
     Page.PLAYLISTS to R.drawable.ic_library_link_icon_playlists,
+    Page.SMART to R.drawable.ic_playlist_play,
+    Page.REPLAY to R.drawable.ic_calendar,
     Page.ARTISTS to R.drawable.ic_library_link_icon_artists,
     Page.ALBUMS to R.drawable.ic_library_link_icon_album,
     Page.SONGS to R.drawable.ic_library_link_icon_songs,
@@ -53,6 +55,12 @@ internal fun LibraryActions.Collection(recent: List<Store.Album>, active: Boolea
             Box {
                 MusicIconButton(R.drawable.ic_ellipsis, R.string.library_more) { menu = true }
                 CicadaMenu(menu, { menu = false }) {
+                    for (page in listOf(Page.SMART, Page.REPLAY).filter { it.name !in visible }) {
+                        MenuAction({ Text(stringResource(requireNotNull(page.categoryTitle))) }, {
+                            menu = false
+                            open(Route(page))
+                        })
+                    }
                     MenuAction({ Text(stringResource(R.string.library_edit_title)) }, {
                         menu = false
                         editing = true

@@ -71,6 +71,8 @@ internal fun <T : Store.Item> List<T>?.resolve(route: Route): T? {
 internal fun LibraryActions.DetailPage(route: Route, back: () -> Unit) {
     when (route.page) {
         Page.MOODS, Page.DECADES, Page.RECENT -> error("Handled by the library host")
+        Page.SMART, Page.SMART_LIST -> SmartPage(route, back)
+        Page.REPLAY -> ReplayPage(back)
         Page.ALBUM -> {
             val album = library.albumItemList.observeValue().resolve(route)
             if (album == null) MissingItem(back) else {
