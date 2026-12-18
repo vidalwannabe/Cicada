@@ -28,39 +28,28 @@ internal data class TrackGroupLink(val name: String, val indexed: Boolean)
 
 @Composable
 internal fun LibraryViewModel.indexedTrack(mediaId: String): MediaItem? {
-    val tracks = mediaItemList.observeValue()
-    return remember(tracks, mediaId) { tracks?.firstOrNull { it.mediaId == mediaId } }
+    mediaItemList.observeValue()
+    return index.tracks[mediaId]
 }
 
 @Composable
 internal fun LibraryViewModel.trackArtistCredits(track: MediaItem): List<TrackGroupLink> {
-    val artistGroups = artistItemList.observeValue()
-    val metadata = track.mediaMetadata
-    return remember(artistGroups, track) {
-        val tags = metadata.extras?.getStringArray("Artists").orEmpty().filter(String::isNotBlank)
-        trackGroupLinks(track.mediaId, artistGroups, tags, metadata.artist?.toString())
+    artistItemList.observeValue()
+    return remember(index, track) {
+        trackGroupLinks(index.artists, track.mediaMetadata.extras?.getStringArray("Artists"),
+            track.mediaMetadata.artist?.toString())
     }
 }
 
 private fun trackGroupLinks(
-    trackId: String,
-    groups: List<MediaStoreUtils.Item>?,
-    tags: List<String>,
-    fallback: String?
-): List<TrackGroupLink> {
-    val indexedNames = groups.orEmpty().mapNotNull { group ->
-        group.title?.takeIf { name ->
-            name.isNotBlank() && group.songList.any { it.mediaId == trackId }
-        }
+    groups: Map<String?, MediaStoreUtils.Item>, tags: Array<String>?, fallback: String?
+): List<TrackGroupLink> = tags.orEmpty().filter(String::isNotBlank)
+    .ifEmpty { listOfNotNull(fallback?.takeIf(String::isNotBlank)) }
+    .distinctBy { it.lowercase() }
+    .map { name ->
+        val indexed = groups[name.lowercase()]?.title
+        TrackGroupLink(indexed ?: name, indexed != null)
     }
-    val namesInTagOrder = tags.map { name ->
-        indexedNames.firstOrNull { it.equals(name, ignoreCase = true) } ?: name
-    }
-    return (namesInTagOrder + indexedNames)
-        .ifEmpty { listOfNotNull(fallback?.takeIf(String::isNotBlank)) }
-        .distinctBy { it.lowercase() }
-        .map { TrackGroupLink(it, indexed = it in indexedNames) }
-}
 
 internal class TrackMenuState {
     data class Request(val item: MediaItem, val fromPlayer: Boolean, val offset: Offset?, val onSelect: (() -> Unit)?)
@@ -126,19 +115,13 @@ internal fun TrackMenu(
         navigate(TrackDestination(action, current ?: item, name), request.fromPlayer)
     }
 
-    val albums = library.albumItemList.observeValue()
-    val album = remember(albums, mediaId) {
-        albums?.firstOrNull { group -> group.songList.any { it.mediaId == mediaId } }
-    }
+    val album = current?.let(library.index::album)
     val albumName = album?.title?.takeIf { it.isNotBlank() }
         ?: metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown_album)
     val artists = library.trackArtistCredits(current ?: item)
-    val groups = library.genreItemList.observeValue()
-    val genres = remember(groups, current, item) {
-        trackGroupLinks(mediaId, groups,
-            metadata.extras?.getStringArray("Genres").orEmpty().filter(String::isNotBlank),
-            metadata.genre?.toString())
+    val genres = remember(library.index, current, item) {
+        trackGroupLinks(library.index.genres, metadata.extras?.getStringArray("Genres"), metadata.genre?.toString())
     }
     val anchor = request.offset?.let { Modifier.absoluteOffset { it.round() } }
         ?: Modifier.wrapContentSize()

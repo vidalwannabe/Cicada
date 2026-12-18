@@ -25,8 +25,6 @@ import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.appPreferences
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private val categories = listOf(
     Page.PLAYLISTS to R.drawable.ic_library_link_icon_playlists,
@@ -41,17 +39,13 @@ private val categories = listOf(
 private const val LIBRARY_LINKS = "library_links"
 
 @Composable
-internal fun LibraryActions.Collection(active: Boolean, general: @Composable RowScope.() -> Unit) {
+internal fun LibraryActions.Collection(recent: List<Store.Album>, active: Boolean, general: @Composable RowScope.() -> Unit) {
     val prefs = remember { activity.appPreferences() }
     val visible by preferenceValue(prefs, LIBRARY_LINKS) {
         prefs.getStringSet(LIBRARY_LINKS, null)?.toSet() ?: categories.map { it.first.name }.toSet()
     }
     var editing by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    val albums = library.albumItemList.observeValue().orEmpty()
-    val recent by produceState<List<Store.Album>>(emptyList(), albums) {
-        value = withContext(Dispatchers.Default) { recentlyAddedAlbums(albums) }
-    }
     BackHandler(active && editing) { editing = false }
     LibraryPage(stringResource(R.string.library), actions = {
         if (editing) MusicTextButton(R.string.library_done, Modifier.padding(end = 6.dp), bold = true) { editing = false }

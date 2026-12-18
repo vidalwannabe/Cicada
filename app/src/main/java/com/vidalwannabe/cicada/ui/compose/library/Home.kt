@@ -140,7 +140,7 @@ internal fun LibraryData.favoriteTracks(): List<androidx.media3.common.MediaItem
     val playlists = library.privatePlaylistList.observeValue()
     val libraryTracks = library.mediaItemList.observeValue()
     return remember(playlists, libraryTracks) {
-        val tracks = libraryTracks.orEmpty().associateBy { it.mediaId }
+        val tracks = library.index.tracks
         playlists?.find { it.playlist.name == "favourite" }?.mediaItems.orEmpty()
             .mapNotNull { tracks[it.mediaItemId.toString()] }
     }

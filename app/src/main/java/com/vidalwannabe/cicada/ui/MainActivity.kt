@@ -100,8 +100,7 @@ class MainActivity : AppCompatActivity() {
             consumeAutoPlay()
         }
         lifecycle.addObserver(playbackConnection)
-        libraryViewModel.indexing.observe(this) { percent ->
-            if (percent == null && libraryViewModel.mediaItemList.value != null) reportFullyDrawn()
+        libraryViewModel.mediaItemList.observe(this) { reportFullyDrawn()
         }
         setContent { CicadaApp(this) }
 

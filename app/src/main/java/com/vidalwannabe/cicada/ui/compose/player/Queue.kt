@@ -90,8 +90,8 @@ internal fun Queue(
     library: com.vidalwannabe.cicada.ui.LibraryViewModel,
     player: MediaController, removed: (QueueRemoval) -> Unit, timerOn: Boolean, openTimer: () -> Unit
 ) {
-    val tracks = library.mediaItemList.observeValue()
-    val indexed by remember(tracks) { lazy { tracks.orEmpty().associateBy { it.mediaId } } }
+    library.mediaItemList.observeValue()
+    val indexed = library.index.tracks
     var editing by rememberSaveable { mutableStateOf(false) }
     var queue by remember(player) { mutableStateOf(player.queueState()) }
     var recenter by remember(player) { mutableIntStateOf(0) }

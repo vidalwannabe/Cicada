@@ -150,9 +150,6 @@
     <string name="settings_blacklist_folder_summary">Escolha quais pastas excluir da biblioteca</string>
     <string name="settings_blacklist_folder">Pastas ignoradas</string>
     <string name="flac_format">%1$d Hz · %2$d bits · Canais %3$d · Imagens %4$d</string>
-    <string name="indexing_library">Indexando biblioteca…</string>
-    <string name="indexing_percent">Indexando biblioteca · %1$d%%</string>
-    <string name="indexing_finishing">Finalizando a biblioteca…</string>
     <string name="most_played">Mais ouvidas</string>
     <string name="category_singles">Singles</string>
     <string name="category_compilations">Coletâneas</string>

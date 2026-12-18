@@ -243,7 +243,7 @@ object MediaStoreUtils {
         return node
     }
 
-    private fun readLibrary(context: Context, cache: FlacCache, progress: (Int) -> Unit): LibraryStoreClass {
+    private fun readLibrary(context: Context, cache: FlacCache): LibraryStoreClass {
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
                 listOf(
                     "audio/x-wav",
@@ -306,7 +306,7 @@ object MediaStoreUtils {
         val artistMap = linkedMapOf<String?, Artist>()
         val artistCacheMap = hashMapOf<String?, Long?>()
         val albumArtistNames = hashMapOf<String, String>()
-        val albumArtistMap = hashMapOf<String?, Pair<MutableList<Album>, MutableList<MediaItem>>>()
+        val albumArtistMap = hashMapOf<String?, Pair<LinkedHashMap<Long?, Album>, MutableList<MediaItem>>>()
         // Note: it has been observed on a user's Pixel(!) that MediaStore assigned 3 different IDs
         // for "Unknown genre" (null genre tag), hence we practically ignore genre IDs as key
         val genreMap = linkedMapOf<String?, Genre>()
@@ -422,14 +422,7 @@ object MediaStoreUtils {
             val sizeColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
             val modifiedDateColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
 
-            var lastPercent = -1
-            val count = it.count.coerceAtLeast(1)
             while (it.moveToNext()) {
-                val percent = (it.position * 100L / count).toInt()
-                if (percent != lastPercent) {
-                    progress(percent)
-                    lastPercent = percent
-                }
                 val path = it.getStringOrNull(pathColumn) ?: continue
                 val duration = it.getLongOrNull(durationColumn)
                 val pathFile = File(path)
@@ -599,9 +592,9 @@ object MediaStoreUtils {
                     for (credit in albumArtists.ifEmpty { listOf(alb.artist) }) {
                         val name = credit?.let { albumArtistNames.getOrPut(it.lowercase()) { it } }
                         val (albums, tracks) = albumArtistMap.getOrPut(name) {
-                            Pair(mutableListOf(), mutableListOf())
+                            Pair(linkedMapOf(), mutableListOf())
                         }
-                        if (alb !in albums) albums.add(alb)
+                        albums[albumId] = alb
                         tracks.add(song)
                     }
                 }.songList.add(song)
@@ -676,8 +669,9 @@ object MediaStoreUtils {
         }.toMutableList<Album>()
         val artistList = artistMap.values.toMutableList()
         val albumArtistList = albumArtistMap.entries.map { (artist, albumsAndSongs) ->
-            artistMap[artist?.lowercase()]?.albumList?.addAll(albumsAndSongs.first)
-            Artist(artistCacheMap[artist], artist, albumsAndSongs.second, albumsAndSongs.first)
+            val releases = albumsAndSongs.first.values.toMutableList()
+            artistMap[artist?.lowercase()]?.albumList?.addAll(releases)
+            Artist(artistCacheMap[artist], artist, albumsAndSongs.second, releases)
         }.toMutableList()
         val genreList = genreMap.values.toMutableList()
         val dateList = dateMap.values.toMutableList()
@@ -720,14 +714,14 @@ object MediaStoreUtils {
 
     suspend fun updateLibraryWithInCoroutine(
         libraryViewModel: LibraryViewModel,
-        context: Context,
-        progress: (Int) -> Unit
+        context: Context
     ) {
-        val pairObject = withContext(Dispatchers.IO) {
-            FlacCache(context).use { readLibrary(context, it, progress) }
+        val (pairObject, index) = withContext(Dispatchers.IO) {
+            val store = FlacCache(context).use { readLibrary(context, it) }
+            store to com.vidalwannabe.cicada.ui.LibraryIndex(store)
         }
-        progress(100)
         withContext(Dispatchers.Main) {
+            libraryViewModel.index = index
             libraryViewModel.mediaItemList.value = pairObject.songList
             libraryViewModel.albumItemList.value = pairObject.albumList
             libraryViewModel.artistItemList.value = pairObject.artistList
@@ -738,12 +732,6 @@ object MediaStoreUtils {
             libraryViewModel.folderStructure.value = pairObject.folderStructure
             libraryViewModel.shallowFolderStructure.value = pairObject.shallowFolder
             libraryViewModel.allFolderSet.value = pairObject.folders
-            if (libraryViewModel.recommendList.value == null) {
-                libraryViewModel.recommendList.value = RecommendationFactory(
-                    context = context,
-                    libraryViewModel = libraryViewModel
-                ).fetchRecommendList()
-            }
             getPrivatePlaylist(libraryViewModel, context)
             Log.d("TAG", "FINISHED BUILDING!")
         }

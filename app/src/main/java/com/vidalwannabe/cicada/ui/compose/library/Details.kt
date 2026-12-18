@@ -109,8 +109,7 @@ internal fun LibraryActions.DetailPage(route: Route, back: () -> Unit) {
             PlaylistPage(favorites, back)
         }
         Page.DETAILS -> {
-            val tracks = library.mediaItemList.observeValue()
-            val track = remember(tracks, route.id) { tracks?.firstOrNull { it.mediaId == route.id } }
+            val track = library.indexedTrack(route.id.orEmpty())
             if (track == null) MissingItem(back)
             else LibraryPage(stringResource(R.string.details), back, compact = true) { TrackDetails(track) }
         }

@@ -9,13 +9,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.Image
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import com.vidalwannabe.cicada.logic.appPreferences
 import com.vidalwannabe.cicada.core.catalog.ONLINE_METADATA
 import androidx.compose.foundation.background
@@ -33,7 +29,6 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,7 +77,6 @@ internal fun CicadaApp(activity: MainActivity) = CicadaTheme {
     var destination by remember { mutableStateOf<TrackDestination?>(null) }
     var collapseRequest by rememberSaveable { mutableIntStateOf(0) }
     val menu = remember { TrackMenuState() }
-    val indexing = activity.libraryViewModel.indexing.observeValue()
     if (activity.needsAudioAccess) {
         MusicEmpty(R.drawable.tab_library, stringResource(R.string.library_no_access),
             Modifier.safeDrawingPadding(), stringResource(R.string.library_permission)) {
@@ -94,7 +88,7 @@ internal fun CicadaApp(activity: MainActivity) = CicadaTheme {
         }
         return@CicadaTheme
     }
-    val showLibrary = !settings && indexing == null
+    val showLibrary = !settings
 
     fun navigateTrack(target: TrackDestination, fromPlayer: Boolean) {
         if (fromPlayer) collapseRequest++
@@ -110,7 +104,7 @@ internal fun CicadaApp(activity: MainActivity) = CicadaTheme {
         Box(Modifier.fillMaxSize()) {
             PlayerHost(
                 activity = activity,
-                visible = indexing == null,
+                visible = true,
                 bottomBar = {
                     BottomNavigation(tab) { selected ->
                         destination = null
@@ -158,7 +152,6 @@ internal fun CicadaApp(activity: MainActivity) = CicadaTheme {
                     Settings(activity, settings) { settings = false }
                 }
             }
-            if (indexing != null) Indexing(indexing)
         }
     }
 }
@@ -200,26 +193,6 @@ private fun BottomNavigation(tab: Int, select: (Int) -> Unit) {
                     Text(stringResource(title), color = color, style = musicTypography.labelSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Indexing(percent: Int) {
-    val progress by androidx.compose.animation.core.animateFloatAsState(
-        percent.coerceIn(0, 100) / 100f, tween(250), label = "Indexing")
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(horizontal = 30.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Image(drawablePainter(R.mipmap.ic_launcher), null, Modifier.size(82.dp).clip(RoundedCornerShape(19.dp)))
-            Text(when (percent) {
-                0 -> stringResource(R.string.indexing_library)
-                100 -> stringResource(R.string.indexing_finishing)
-                else -> stringResource(R.string.indexing_percent, percent)
-            }, Modifier.padding(vertical = 20.dp), textAlign = TextAlign.Center, style = musicTypography.titleMedium)
-            Box(Modifier.size(225.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(MaterialTheme.colorScheme.primary))
             }
         }
     }

@@ -80,8 +80,8 @@ internal class LibraryActions(
     val playback get() = activity.playback
 
     fun openArtist(name: String) {
-        val artist = library.artistItemList.value?.firstOrNull { it.title.equals(name, true) }
-        val match = artist ?: library.albumArtistItemList.value?.firstOrNull { it.title.equals(name, true) }
+        val artist = library.index.artists[name.lowercase()]
+        val match = artist ?: library.index.albumArtists[name.lowercase()]
         match?.let { open(it.route(albumArtist = artist == null)) }
     }
 
@@ -91,16 +91,15 @@ internal class LibraryActions(
             open(Route(Page.DETAILS, trackId))
             return
         }
-        val groups = when (target.action) {
-            R.id.artist -> library.artistItemList.value
-            R.id.genres -> library.genreItemList.value
-            R.id.album -> library.albumItemList.value
+        val name = target.name?.lowercase()
+        val index = library.index
+        val group = when (target.action) {
+            R.id.artist -> index.artists[name]
+            R.id.genres -> index.genres[name]
+            R.id.album -> index.tracks[trackId]?.let(index::album)
             else -> null
         }
-        groups?.firstOrNull { item ->
-            (target.name == null || item.title.equals(target.name, true)) &&
-                item.songList.any { it.mediaId == trackId }
-        }?.let { open(it.route()) }
+        group?.let { open(it.route()) }
     }
 }
 
@@ -176,7 +175,7 @@ internal fun LibraryHost(
                                 }
                             }
                         }
-                        if (tab == 3) actions.Collection(backEnabled && path == stack, general)
+                        if (tab == 3) actions.Collection(feed.recentlyAdded, backEnabled && path == stack, general)
                         else if (tab == 4) actions.Search(backEnabled && path == stack, general)
                         else LibraryPage(stringResource(title), actions = general) {
                             when (tab) {

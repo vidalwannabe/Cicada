@@ -28,7 +28,6 @@ import androidx.lifecycle.ViewModel
 import androidx.media3.common.MediaItem
 import com.vidalwannabe.cicada.logic.data.db.entity.PlaylistWithMediaItem
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils
-import com.vidalwannabe.cicada.logic.utils.RecommendationFactory
 
 /**
  * LibraryViewModel:
@@ -38,7 +37,7 @@ import com.vidalwannabe.cicada.logic.utils.RecommendationFactory
  * @author AkaneTan, nift4
  */
 class LibraryViewModel : ViewModel() {
-    val indexing = MutableLiveData<Int?>()
+    internal var index = LibraryIndex()
 
     private var refresh: kotlinx.coroutines.Job? = null
 
@@ -48,24 +47,13 @@ class LibraryViewModel : ViewModel() {
         refresh = viewModelScope.launch {
             // Serialize cache access so a slower scan cannot replace a newer one.
             previous?.join()
-            MediaStoreUtils.updateLibraryWithInCoroutine(this@LibraryViewModel, app) {}
+            MediaStoreUtils.updateLibraryWithInCoroutine(this@LibraryViewModel, app)
             then?.invoke()
         }
     }
 
     fun indexInitially(context: Context) {
-        if (indexing.value != null || mediaItemList.value != null) return
-        val app = context.applicationContext
-        indexing.value = 0
-        viewModelScope.launch {
-            try {
-                MediaStoreUtils.updateLibraryWithInCoroutine(this@LibraryViewModel, app) {
-                    indexing.postValue(it)
-                }
-            } finally {
-                indexing.postValue(null)
-            }
-        }
+        if (refresh?.isActive != true && mediaItemList.value == null) refreshLibrary(context, null)
     }
 
     val mediaItemList: MutableLiveData<List<MediaItem>> = MutableLiveData()
@@ -79,8 +67,6 @@ class LibraryViewModel : ViewModel() {
     val shallowFolderStructure: MutableLiveData<MediaStoreUtils.FileNode> = MutableLiveData()
     val allFolderSet: MutableLiveData<Set<String>> = MutableLiveData()
     val privatePlaylistList: MutableLiveData<List<PlaylistWithMediaItem>> = MutableLiveData()
-    val privateAlbumList: MutableList<MediaStoreUtils.Album> = mutableListOf()
-    val recommendList: MutableLiveData<RecommendationFactory.RecommendList> = MutableLiveData()
     var privatePlaylistId: Long = 0
     private val favoriteWrites = Mutex()
 
