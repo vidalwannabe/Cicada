@@ -1,5 +1,9 @@
 #!/bin/bash
 set -e
+case "${1:-}" in
+  --no-install|"") ;;
+  *) echo "Uso: ./build.sh [--no-install]" >&2; exit 1 ;;
+esac
 cd "$(dirname "$0")"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/opt/jdk-17}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -23,11 +27,15 @@ export ORG_GRADLE_PROJECT_CICADA_RELEASE_KEY_PASSWORD="$(prop keyPassword)"
 VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
 NAME="cicada_${VER}.apk"
 
-./gradlew --no-daemon :app:assembleRelease
+./gradlew --max-workers=2 --no-daemon :app:assembleRelease
 APK="app/build/outputs/apk/release/$NAME"
 mv "app/build/outputs/apk/release/Cicada-${VER}-universal-release.apk" "$APK"
 
 echo "APK gerado em $PWD/$APK"
+
+if [[ ${1:-} == --no-install ]]; then
+  exit 0
+fi
 
 ADB="$ANDROID_HOME/platform-tools/adb"
 if [[ ! -x "$ADB" ]]; then
