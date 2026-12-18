@@ -1,0 +1,10 @@
+<resources>
+    <string name="music_folders">Pastas de músicas</string>
+    <string name="music_folder_add">Adicionar pasta</string>
+    <string name="music_folder_all">Todas as músicas indexadas estão visíveis. Escolha uma pasta para limitar a biblioteca.</string>
+    <string name="music_folder_selected">Só aparecem músicas das pastas selecionadas. Remova todas as seleções para voltar a ver todas as músicas.</string>
+    <string name="music_folder_local">Escolha uma pasta deste dispositivo ou do cartão SD.</string>
+    <string name="music_folder_duplicate">Pasta já selecionada</string>
+    <string name="music_subfolders">Incluir subpastas</string>
+    <string name="music_folder_remove">Remover %1$s da seleção</string>
+</resources>

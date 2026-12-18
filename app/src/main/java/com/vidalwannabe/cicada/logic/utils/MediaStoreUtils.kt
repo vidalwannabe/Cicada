@@ -292,6 +292,8 @@ object MediaStoreUtils {
         val haveImgPerm = if (hasScopedStorageWithMediaTypes()) context.hasImagePermission() else
             prefs.getBoolean("album_covers", false)
         val coverUri = "content://media/external/audio/albumart".toUri()
+        val roots = prefs.getStringSet(MusicFolders.PATHS, null).orEmpty()
+        val recursive = prefs.getBoolean(MusicFolders.RECURSIVE, true)
         val folderFilter = prefs.getStringSet("folderFilter", setOf()) ?: setOf()
 
         // Initialize list and maps.
@@ -432,7 +434,7 @@ object MediaStoreUtils {
                 val duration = it.getLongOrNull(durationColumn)
                 val pathFile = File(path)
                 val fldPath = pathFile.parentFile!!.absolutePath
-                val skip =
+                val skip = !MusicFolders.includes(fldPath, roots, recursive) ||
                     (duration != null && duration < limitValue * 1000) || folderFilter.contains(
                         fldPath
                     )

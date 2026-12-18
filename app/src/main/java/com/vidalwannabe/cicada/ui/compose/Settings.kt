@@ -4,6 +4,8 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.provider.DocumentsContract
+import android.os.storage.StorageManager
+import com.vidalwannabe.cicada.logic.utils.MusicFolders
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,6 +60,7 @@ private enum class SettingsPage(@StringRes val title: Int) {
     Main(R.string.home_menu_settings),
     Suggestions(R.string.lb_title),
     Appearance(R.string.settings_category_appearance),
+    Library(R.string.settings_library),
     Behavior(R.string.settings_category_behavior),
     Tags(R.string.tag_separators),
     Audio(R.string.settings_audio),
@@ -120,6 +123,7 @@ internal fun Settings(activity: MainActivity, active: Boolean, close: () -> Unit
                             .background(colorResource(R.color.contrast_cardBackground))) {
                             val entries = listOf(
                                 Triple(SettingsPage.Appearance, R.string.settings_appearance_summary, R.drawable.ic_palette),
+                                Triple(SettingsPage.Library, R.string.music_folders, R.drawable.ic_folder),
                                 Triple(SettingsPage.Behavior, R.string.settings_behavior_summary, R.drawable.ic_manufacturing),
                                 Triple(SettingsPage.Tags, R.string.tag_summary, R.drawable.ic_genres),
                                 Triple(SettingsPage.Audio, R.string.settings_player_options_summary, R.drawable.ic_headphones),
@@ -137,6 +141,10 @@ internal fun Settings(activity: MainActivity, active: Boolean, close: () -> Unit
                     SettingsPage.Appearance -> {
                         category(R.string.settings_preference_category_application)
                         item { ThemeSetting(prefs) }
+                    }
+                    SettingsPage.Library -> {
+                        category(R.string.music_folders)
+                        item { MusicFolderSettings(activity, prefs) }
                     }
                     SettingsPage.Behavior -> behaviorSettings(activity, prefs) { page = SettingsPage.Blacklist }
                     SettingsPage.Tags -> item {
@@ -460,6 +468,62 @@ private fun AboutCard(activity: MainActivity) {
             activity.startActivity(Intent(Intent.ACTION_VIEW, profile.toUri()))
         }.padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
             Text(profile, color = MaterialTheme.colorScheme.primary, style = musicTypography.bodyLarge)
+        }
+    }
+}
+
+@Composable
+private fun MusicFolderSettings(activity: MainActivity, prefs: SharedPreferences) {
+    val roots by preferenceValue(prefs, MusicFolders.PATHS) {
+        prefs.getStringSetStrict(MusicFolders.PATHS, null).orEmpty()
+    }
+    fun save(paths: Set<String>) {
+        prefs.edit { putStringSet(MusicFolders.PATHS, paths) }
+        activity.updateLibrary()
+    }
+
+    // The picker identifies a local directory. MediaStore still supplies the tracks
+    // under the app's audio permission, so no persistent tree grant is needed.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val path = runCatching {
+            require(uri.authority == LocalLyrics.STORAGE_PROVIDER)
+            val id = DocumentsContract.getTreeDocumentId(uri)
+            val volumeId = id.substringBefore(':')
+            val relative = id.substringAfter(':', "")
+            require(relative.split('/').none { it == ".." || it == "." })
+            val volume = activity.getSystemService(StorageManager::class.java).storageVolumes.first {
+                if (volumeId == "primary") it.isPrimary else volumeId.equals(it.uuid, ignoreCase = true)
+            }
+            requireNotNull(volume.directory).resolve(relative).absolutePath
+        }.getOrNull()
+        when {
+            path == null -> Toast.makeText(activity, R.string.music_folder_local, Toast.LENGTH_LONG).show()
+            path in roots -> Toast.makeText(activity, R.string.music_folder_duplicate, Toast.LENGTH_SHORT).show()
+            else -> save(roots + path)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        PreferenceRow(stringResource(R.string.music_folder_add),
+            summary = stringResource(if (roots.isEmpty()) R.string.music_folder_all else R.string.music_folder_selected),
+            onClick = { picker.launch(null) })
+        if (roots.isNotEmpty()) {
+            val recursive by preferenceValue(prefs, MusicFolders.RECURSIVE) {
+                prefs.getBooleanStrict(MusicFolders.RECURSIVE, true)
+            }
+            SwitchRow(R.string.music_subfolders, null, recursive) {
+                prefs.edit { putBoolean(MusicFolders.RECURSIVE, it) }
+                activity.updateLibrary()
+            }
+            roots.sorted().forEach { path ->
+                PreferenceRow(java.io.File(path).name, summary = path) {
+                    IconButton(onClick = { save(roots - path) }) {
+                        Icon(painterResource(R.drawable.ic_remove),
+                            stringResource(R.string.music_folder_remove, path),
+                            Modifier.size(22.dp), tint = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
         }
     }
 }

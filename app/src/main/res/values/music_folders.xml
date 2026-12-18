@@ -1,0 +1,10 @@
+<resources>
+    <string name="music_folders">Music folders</string>
+    <string name="music_folder_add">Add folder</string>
+    <string name="music_folder_all">Showing all indexed music. Select a folder to limit the library.</string>
+    <string name="music_folder_selected">Only music in selected folders is shown. Remove all selections to show all music again.</string>
+    <string name="music_folder_local">Choose a folder on this device or its SD card.</string>
+    <string name="music_folder_duplicate">Folder already selected</string>
+    <string name="music_subfolders">Include subfolders</string>
+    <string name="music_folder_remove">Remove %1$s from selection</string>
+</resources>
