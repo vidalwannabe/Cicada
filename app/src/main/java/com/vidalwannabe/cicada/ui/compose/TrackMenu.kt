@@ -36,10 +36,9 @@ internal fun LibraryViewModel.indexedTrack(mediaId: String): MediaItem? {
 internal fun LibraryViewModel.trackArtistCredits(track: MediaItem): List<TrackGroupLink> {
     val artistGroups = artistItemList.observeValue()
     val metadata = track.mediaMetadata
-    val tags = metadata.extras?.getStringArray("Artists").orEmpty().filter(String::isNotBlank)
-    val fallback = metadata.artist?.toString()
-    return remember(artistGroups, track.mediaId, tags, fallback) {
-        trackGroupLinks(track.mediaId, artistGroups, tags, fallback)
+    return remember(artistGroups, track) {
+        val tags = metadata.extras?.getStringArray("Artists").orEmpty().filter(String::isNotBlank)
+        trackGroupLinks(track.mediaId, artistGroups, tags, metadata.artist?.toString())
     }
 }
 
@@ -108,7 +107,14 @@ internal fun TrackMenu(
     menu: TrackMenuState,
     navigate: (TrackDestination, fromPlayer: Boolean) -> Unit
 ) {
-    val request = menu.request ?: return
+    // Keep the anchor and contents mounted through DropdownMenu’s exit animation.
+    val open = menu.request
+    var closing by remember { mutableStateOf<TrackMenuState.Request?>(null) }
+    val request = open ?: closing ?: return
+    LaunchedEffect(open) {
+        if (open == null) kotlinx.coroutines.delay(180)
+        closing = open
+    }
     val library = activity.libraryViewModel
     val item = request.item
     val mediaId = item.mediaId
@@ -120,23 +126,24 @@ internal fun TrackMenu(
         navigate(TrackDestination(action, current ?: item, name), request.fromPlayer)
     }
 
-    val album = library.albumItemList.observeValue()?.firstOrNull { group ->
-        group.songList.any { it.mediaId == mediaId }
+    val albums = library.albumItemList.observeValue()
+    val album = remember(albums, mediaId) {
+        albums?.firstOrNull { group -> group.songList.any { it.mediaId == mediaId } }
     }
     val albumName = album?.title?.takeIf { it.isNotBlank() }
         ?: metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown_album)
     val artists = library.trackArtistCredits(current ?: item)
-    val genres = trackGroupLinks(
-        mediaId,
-        library.genreItemList.observeValue(),
-        metadata.extras?.getStringArray("Genres").orEmpty().filter(String::isNotBlank),
-        metadata.genre?.toString()
-    )
+    val groups = library.genreItemList.observeValue()
+    val genres = remember(groups, current, item) {
+        trackGroupLinks(mediaId, groups,
+            metadata.extras?.getStringArray("Genres").orEmpty().filter(String::isNotBlank),
+            metadata.genre?.toString())
+    }
     val anchor = request.offset?.let { Modifier.absoluteOffset { it.round() } }
         ?: Modifier.wrapContentSize()
     Box(anchor) {
-        CicadaMenu(expanded = true, onDismissRequest = menu::dismiss) {
+        CicadaMenu(expanded = open != null, onDismissRequest = menu::dismiss) {
             MenuPreview((current ?: item).cover(), metadata.title?.toString().orEmpty(),
                 metadata.artist?.toString() ?: albumName)
             val playlists = library.privatePlaylistList.observeValue()

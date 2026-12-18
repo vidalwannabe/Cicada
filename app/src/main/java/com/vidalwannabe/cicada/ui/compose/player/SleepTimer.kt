@@ -1,6 +1,8 @@
 package com.vidalwannabe.cicada.ui.compose.player
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
@@ -35,14 +37,20 @@ internal fun TimerDialog(player: MediaController, duration: Int, dismiss: () -> 
     val minute = rememberLazyListState(minutes % 60)
     val total by remember { derivedStateOf { hour.firstVisibleItemIndex * 60 + minute.firstVisibleItemIndex } }
     Dialog(dismiss) {
-        Surface(shape = RoundedCornerShape(21.dp), color = colorResource(R.color.music_menu)) {
+        val reveal = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { reveal.animateTo(1f, tween(220, easing = MusicEase)) }
+        Surface(Modifier.graphicsLayer {
+            scaleX = .94f + reveal.value * .06f
+            scaleY = scaleX
+            alpha = reveal.value
+        }, shape = RoundedCornerShape(21.dp), color = colorResource(R.color.music_menu)) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 19.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.player_timer), style = musicTypography.titleMedium)
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), Alignment.Center) {
                     Box(Modifier.fillMaxWidth().height(37.dp).background(MaterialTheme.colorScheme.onSurface.copy(.075f),
                         RoundedCornerShape(9.dp)))
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         TimerWheel(hour, 24, R.string.timer_hours)
                         TimerWheel(minute, 60, R.string.timer_minutes)
                     }
@@ -93,7 +101,7 @@ private fun TimerWheel(list: LazyListState, count: Int, label: Int) {
                     alpha = (1f - abs(distance) * .6f).coerceIn(0f, 1f)
                     rotationX = -distance * 30f
                 }.musicTap { scope.launch { list.animateScrollToItem(index) } }, Alignment.Center) {
-                    Text(index.toString().padStart(2, '0'), style = musicTypography.titleLarge)
+                    Text(index.toString().padStart(2, '0'), style = musicTypography.titleLarge.copy(fontFeatureSettings = "tnum"))
                 }
             }
         }
