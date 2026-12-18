@@ -170,8 +170,7 @@ internal fun LibraryActions.Radio(feed: HomeFeed) {
     } }
     val decades = remember(engine) { activity.tunedStations(engine, false) }
     val yours = engine.yours.ifEmpty { all.take(100) }
-    val hero = Station(stringResource(R.string.radio_yours), yours, feed.spotlight.firstOrNull()?.portrait()
-        ?: yours.first().cover(), Color(0xff6658d3))
+    val hero = Station(stringResource(R.string.radio_yours), yours, yours.first().cover(), Color(0xff6658d3))
     LazyColumn(contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 24.dp)) {
         item { RadioHero(hero) { tune(hero) } }
         homeSection(R.string.radio_stations) {
@@ -220,7 +219,7 @@ private fun RadioHero(station: Station, onClick: () -> Unit) {
                     Offset(size.width * .08f, size.height * .96f), size.width * .82f), size.width * .82f,
                     Offset(size.width * .08f, size.height * .96f))
             }
-            station.art?.let { Artwork(it, Modifier.matchParentSize().graphicsLayer { alpha = .78f },
+            station.art?.let { Artwork(it, Modifier.matchParentSize().graphicsLayer { alpha = .58f },
                 fallback = R.drawable.ic_default_cover_artist) }
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xdd11112e), Color.Transparent))))
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(

@@ -25,9 +25,7 @@
     <string name="radio_mood_empty">Adicione músicas com tags de clima ou ative a análise de áudio nos Ajustes.</string>
     <string name="radio_decade_empty">Adicione músicas com ano de lançamento para explorar por década.</string>
     <string name="radio_favorites">Estação de favoritas</string>
-    <string name="radio_recent">Estações recentes</string>
     <string name="home_find_mood">Encontre seu clima</string>
-    <string name="home_recommended">Playlists recomendadas</string>
     <string name="home_because">Porque você ouviu %1$s</string>
     <string name="home_suggestions">Você também pode gostar</string>
     <string name="artist_similar">Artistas semelhantes</string>
@@ -63,6 +61,4 @@
     <string name="replay_month">Seu mês em música</string>
     <string name="replay_empty">Ouça 30 segundos ou metade de uma faixa para começar seu Replay.</string>
     <string name="replay_genres">Gêneros mais ouvidos</string>
-    <string name="replay_months">Replay mensal</string>
-    <string name="replay_years">Replay anual</string>
 </resources>

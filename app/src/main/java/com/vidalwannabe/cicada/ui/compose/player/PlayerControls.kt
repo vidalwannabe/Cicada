@@ -189,7 +189,10 @@ internal fun Volume(modifier: Modifier = Modifier) {
         onDispose { context.unregisterReceiver(receiver) }
     }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_speaker_24dp), null, Modifier.size(20.dp), secondary)
+        // The plain speaker fills more of its viewport than the horn in the three-wave icon.
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_speaker_24dp), null, Modifier.size(12.5.dp), secondary)
+        }
         Spacer(Modifier.width(10.dp))
         PlayerSlider(
             value = preview ?: animated,

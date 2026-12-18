@@ -25,9 +25,7 @@
     <string name="radio_mood_empty">Add songs with mood tags or enable audio analysis in Settings to find matches.</string>
     <string name="radio_decade_empty">Add songs with a release year to browse by decade.</string>
     <string name="radio_favorites">Favorites Station</string>
-    <string name="radio_recent">Recently Played Stations</string>
     <string name="home_find_mood">Find Your Mood</string>
-    <string name="home_recommended">Recommended Playlists</string>
     <string name="home_because">Because You Listened to %1$s</string>
     <string name="home_suggestions">You Might Also Like</string>
     <string name="artist_similar">Similar Artists</string>
@@ -63,6 +61,4 @@
     <string name="replay_month">Your month in music</string>
     <string name="replay_empty">Play a song for 30 seconds or half its length to start your Replay.</string>
     <string name="replay_genres">Top Genres</string>
-    <string name="replay_months">Monthly Replay</string>
-    <string name="replay_years">Yearly Replay</string>
 </resources>

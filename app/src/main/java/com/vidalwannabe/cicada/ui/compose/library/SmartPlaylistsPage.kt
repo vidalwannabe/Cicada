@@ -48,7 +48,7 @@ internal fun LibraryActions.SmartPage(route: Route, back: () -> Unit) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp),
             contentPadding = PaddingValues(top = 10.dp, bottom = LocalPlayerInset.current + 16.dp)) {
             item {
-                PreferenceRow(stringResource(R.string.smart_create), onClick = { editor = "" }) { Disclosure() }
+                PreferenceRow(stringResource(R.string.smart_create), onClick = { editor = "" })
             }
             items(saved, key = { it.name }) { playlist ->
                 PreferenceRow(playlist.name, onClick = { open(Route(Page.SMART_LIST, title = playlist.name)) }) {
@@ -65,7 +65,7 @@ internal fun LibraryActions.SmartPage(route: Route, back: () -> Unit) {
             item { Section(stringResource(R.string.home_made_for_you)) }
             items(SmartRule.entries) { rule ->
                 val title = stringResource(rule.label)
-                PreferenceRow(title, onClick = { open(Route(Page.SMART_LIST, rule.name, title)) }) { Disclosure() }
+                PreferenceRow(title, onClick = { open(Route(Page.SMART_LIST, rule.name, title)) })
             }
         }
     }
