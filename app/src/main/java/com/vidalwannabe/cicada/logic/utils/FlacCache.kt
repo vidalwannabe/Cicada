@@ -3,6 +3,7 @@ package com.vidalwannabe.cicada.logic.utils
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteStatement
 import org.json.JSONArray
 import org.json.JSONException
 import java.io.Closeable
@@ -12,10 +13,11 @@ import java.io.File
 internal class FlacCache(context: Context) : Closeable {
     private val indexKeys = setOf(
         "TITLE", "ALBUM", "ALBUMARTIST", "ALBUM ARTIST", "ARTIST", "GENRE", "DATE", "YEAR",
-        "COMPOSER", "WRITER", "TRACKNUMBER", "DISCNUMBER", "COMPILATION", "LABEL", "ORGANIZATION", "PUBLISHER", "MOOD"
-    ) + FlacTags.typeKeys
+        "COMPOSER", "WRITER", "TRACKNUMBER", "DISCNUMBER", "COMPILATION", "LABEL", "ORGANIZATION", "PUBLISHER"
+    ) + FlacTags.typeKeys + FlacTags.discoveryKeys
     private val file = File(context.cacheDir, "flac-index-v1.db")
     private var database: SQLiteDatabase? = null
+    private var lookup: SQLiteStatement? = null
 
     private fun open(): SQLiteDatabase {
         database?.let { return it }
@@ -26,16 +28,21 @@ internal class FlacCache(context: Context) : Closeable {
         }
     }
 
-    fun read(audio: File, generation: Long, modified: Long, size: Long): FlacTags {
-        val stamp = "3:$generation:$modified:$size"
+    fun read(audio: File, generation: Long, modified: Long, size: Long, mp3: Boolean): FlacTags {
+        val stamp = "4:$generation:$modified:$size"
         val cached = try {
-            open().rawQuery("SELECT fields FROM tags WHERE path=? AND stamp=?", arrayOf(audio.path, stamp)).use {
-                if (it.moveToFirst()) it.getString(0) else null
-            }
+            // Reuse one compiled lookup. A cursor and window per song dominate warm scans.
+            val query = lookup ?: open().compileStatement(
+                "SELECT COALESCE((SELECT fields FROM tags WHERE path=? AND stamp=?),'')"
+            ).also { lookup = it }
+            query.bindString(1, audio.path)
+            query.bindString(2, stamp)
+            query.simpleQueryForString()?.takeIf { it.isNotEmpty() }
         } catch (_: SQLiteException) {
             null
         }
         if (cached != null) {
+            if (cached == "[]") return FlacTags.EMPTY
             try {
                 val fields = JSONArray(cached)
                 return FlacTags(List(fields.length()) { fields.getString(it) })
@@ -43,9 +50,13 @@ internal class FlacCache(context: Context) : Closeable {
                 // Replace an unreadable cache entry from the original file below.
             }
         }
-        val info = FlacReader.read(audio) ?: return FlacTags.EMPTY
-        val fields = info.tags.comments.filter { it.substringBefore('=').uppercase() in indexKeys } +
-            Note.entries.mapNotNull { note -> info.tags.text(note)?.let { "${note.flag}=1" } }
+        val fields = if (mp3) {
+            Id3Tags.read(audio) ?: return FlacTags.EMPTY
+        } else {
+            val info = FlacReader.read(audio) ?: return FlacTags.EMPTY
+            info.tags.comments.filter { it.substringBefore('=').uppercase() in indexKeys } +
+                Note.entries.mapNotNull { note -> info.tags.text(note)?.let { "${note.flag}=1" } }
+        }
         val encoded = JSONArray(fields).toString()
         if (encoded.length < 128 * 1024) {
             try {
@@ -54,12 +65,13 @@ internal class FlacCache(context: Context) : Closeable {
                 // A full cache must not prevent playback.
             }
         }
-        return FlacTags(fields)
+        return if (fields.isEmpty()) FlacTags.EMPTY else FlacTags(fields)
     }
 
     override fun close() {
         try {
             database?.use { db ->
+                lookup?.close()
                 if (db.inTransaction()) {
                     db.setTransactionSuccessful()
                     db.endTransaction()

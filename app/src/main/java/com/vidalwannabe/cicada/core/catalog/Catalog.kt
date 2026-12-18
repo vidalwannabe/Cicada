@@ -8,9 +8,10 @@ import org.json.JSONObject
 
 internal const val ONLINE_METADATA = "catalog_metadata"
 
+internal fun encode(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
 internal data class CatalogKey(val artist: String, val album: String? = null, val song: String? = null) {
     val isArtist get() = album == null && song == null
-    private fun encode(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
     val deezer get() = "https://api.deezer.com/search" + when {
         song != null -> "?q=" + encode("$artist $song")
         album != null -> "/album?q=" + encode("$artist $album")
@@ -42,14 +43,14 @@ internal fun CharSequence?.tag(): String? = this?.toString()?.trim()?.takeUnless
 }
 
 private val punctuation = Regex("[^\\p{L}\\p{N}]+")
-private fun String.canonical() = Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFC)
+internal fun String.canonical() = Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFC)
     .replace(punctuation, " ").trim()
 
-private fun JSONObject.field(name: String) = optString(name).tag()
-private fun JSONObject.matches(name: String, expected: String) =
+internal fun JSONObject.field(name: String) = optString(name).tag()
+internal fun JSONObject.matches(name: String, expected: String) =
     expected.canonical().let { it.isNotEmpty() && it == field(name)?.canonical() }
 
-private fun JSONObject.entries(key: String) = sequence {
+internal fun JSONObject.entries(key: String) = sequence {
     val list = optJSONArray(key) ?: return@sequence
     for (index in 0 until list.length()) list.optJSONObject(index)?.let { yield(it) }
 }

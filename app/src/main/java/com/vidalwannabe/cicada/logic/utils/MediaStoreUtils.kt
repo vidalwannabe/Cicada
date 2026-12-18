@@ -436,8 +436,9 @@ object MediaStoreUtils {
                 val id = it.getLongOrNull(idColumn)!!
                 val mimeType = it.getStringOrNull(mimeTypeColumn)
                 val modifiedDate = it.getLongOrNull(modifiedDateColumn)
-                val tags = if (pathFile.extension.equals("flac", true) || mimeType == "audio/flac") {
-                    cache.read(pathFile, it.getLong(generationColumn), modifiedDate ?: 0L, it.getLong(sizeColumn))
+                val mp3 = path.endsWith(".mp3", true)
+                val tags = if (mp3 || path.endsWith(".flac", true) || mimeType == "audio/flac") {
+                    cache.read(pathFile, it.getLong(generationColumn), modifiedDate ?: 0L, it.getLong(sizeColumn), mp3)
                 } else FlacTags.EMPTY
                 val title = tags["TITLE"] ?: it.getStringOrNull(titleColumn) ?: pathFile.nameWithoutExtension
                 val storeArtist = it.getStringOrNull(artistColumn)?.takeUnless { name -> name == "<unknown>" }

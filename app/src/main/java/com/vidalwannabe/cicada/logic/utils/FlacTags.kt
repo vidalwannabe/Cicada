@@ -5,6 +5,7 @@ import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.FlacStreamMetadata
 import androidx.media3.extractor.VorbisUtil
+import com.vidalwannabe.cicada.core.catalog.mbid
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -18,12 +19,25 @@ internal class FlacTags(val comments: List<String>) {
         if (separator <= 0) null else comment.substring(0, separator) to comment.substring(separator + 1)
     }
 
-    fun values(key: String): List<String> = fields.mapNotNull { (name, value) ->
-        if (name.equals(key, ignoreCase = true)) value.trim().takeIf { it.isNotEmpty() } else null
-    }.distinctBy { it.lowercase() }
+    // The scanner asks for dozens of tags per file. Index once instead of rescanning
+    // comments (including long biographies) and allocating a list on every miss.
+    private val byName = HashMap<String, MutableList<String>>(fields.size).apply {
+        for ((key, raw) in fields) {
+            val value = raw.trim()
+            if (value.isEmpty()) continue
+            val values = getOrPut(key.uppercase()) { ArrayList(1) }
+            if (values.none { it.equals(value, ignoreCase = true) }) values.add(value)
+        }
+    }
+    fun values(key: String): List<String> = byName[key.uppercase()].orEmpty()
 
     operator fun get(key: String): String? = values(key).firstOrNull()
     fun number(key: String) = get(key)?.substringBefore('/')?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+
+    fun id(key: String) = values(key).firstNotNullOfOrNull { it.substringBefore(';').mbid() }
+    val bpm get() = (get("BPM") ?: get("TEMPO"))?.replace(',', '.')?.toFloatOrNull()?.takeIf { it in 1f..500f }
+    val originalYear get() = (get("ORIGINALDATE") ?: get("ORIGINALYEAR"))?.take(4)
+        ?.toIntOrNull()?.takeIf { it in 1000..9999 }
 
     fun releaseType(compilation: String?): String? {
         val types = typeKeys.asSequence().map { values(it) }.firstOrNull { it.isNotEmpty() }
@@ -35,6 +49,8 @@ internal class FlacTags(val comments: List<String>) {
     }
 
     companion object {
+        val discoveryKeys = setOf("MUSICBRAINZ_TRACKID", "MUSICBRAINZ_ARTISTID", "MUSICBRAINZ_ALBUMID",
+            "MUSICBRAINZ_RELEASEGROUPID", "ORIGINALDATE", "ORIGINALYEAR", "BPM", "TEMPO", "MOOD")
         val typeKeys = listOf("TYPE", "RELEASETYPE", "RELEASE TYPE", "RELEASE_TYPE",
             "ALBUMTYPE", "ALBUM TYPE", "MUSICBRAINZ_ALBUMTYPE", "MUSICBRAINZ ALBUM TYPE")
         val EMPTY = FlacTags(emptyList())
