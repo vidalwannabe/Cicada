@@ -615,8 +615,8 @@ class CicadaPlaybackService : MediaLibraryService(), MediaSessionService.Listene
                 Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED
             )
         ) {
+            lastPlayedManager.save(queueChanged)
             queueChanged = false
-            lastPlayedManager.save()
         }
     }
 
