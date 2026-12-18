@@ -3,6 +3,7 @@ package com.vidalwannabe.cicada.ui.compose.library
 import com.vidalwannabe.cicada.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.vidalwannabe.cicada.core.recommendation.Mix
 
 class PersonalMixesTest {
     @Test fun newLibraryWithNoPlaysOrFavoritesHasOnlyOneNewMusicMix() {
@@ -21,5 +22,13 @@ class PersonalMixesTest {
         val mixes = personalMixes(listOf("local"), emptyList(), listOf("new"),
             mapOf("daily-jams" to listOf("daily"), "weekly-jams" to emptyList()))
         assertEquals(listOf("local", "new", "daily"), mixes.flatMap { it.tracks })
+    }
+
+    @Test fun themedMixesPreserveOrderAndOmitEmptySelections() {
+        val tracks = listOf("a", "b")
+        val mixes = personalMixes(emptyList(), emptyList(), emptyList(), emptyMap(),
+            mapOf(Mix.ENERGY to tracks, Mix.MORNING to emptyList()))
+        assertEquals(R.string.mix_energy, mixes.single().title)
+        assertEquals(tracks, mixes.single().tracks)
     }
 }

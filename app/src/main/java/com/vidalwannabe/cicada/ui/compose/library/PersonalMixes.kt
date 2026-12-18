@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
+import com.vidalwannabe.cicada.core.recommendation.Mix
+import com.vidalwannabe.cicada.ui.compose.cover
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.Artwork
@@ -34,19 +36,30 @@ import com.vidalwannabe.cicada.ui.compose.coverModel
 
 internal data class PersonalMix<T>(val title: Int, val tracks: List<T>, val base: Color, val glow: Color)
 
-internal fun personalMixes(feed: HomeFeed) = personalMixes(
-    feed.heavyRotation, feed.favorites,
-    feed.recentlyAdded.asSequence().flatMap { it.songList }.take(30).toList(),
-    feed.remote?.mixes.orEmpty()
-)
+internal fun personalMixes(feed: HomeFeed): List<PersonalMix<MediaItem>> {
+    val ranked = feed.recommendations.mixes
+    return personalMixes(
+        ranked[Mix.ROTATION] ?: feed.heavyRotation,
+        ranked[Mix.FAVORITES] ?: feed.favorites,
+        ranked[Mix.NEW_MUSIC] ?: feed.recentlyAdded.asSequence().flatMap { it.songList }.take(30).toList(),
+        feed.remote?.mixes.orEmpty(), ranked
+    )
+}
 
 internal fun <T> personalMixes(
     rotation: List<T>, favorites: List<T>, newMusic: List<T>,
-    playlists: Map<String, List<T>>
+    playlists: Map<String, List<T>>, ranked: Map<Mix, List<T>> = emptyMap()
 ) = listOf(
     PersonalMix(R.string.mix_rotation, rotation, Color(0xffdf3800), Color(0xffffd332)),
     PersonalMix(R.string.mix_favorites, favorites, Color(0xff5922d6), Color(0xffed52fa)),
     PersonalMix(R.string.mix_new, newMusic, Color(0xffbd104b), Color(0xffff8053)),
+    PersonalMix(R.string.mix_discover, ranked[Mix.DISCOVERY].orEmpty(), Color(0xff0564bc), Color(0xff23dad2)),
+    PersonalMix(R.string.mix_deep_cuts, ranked[Mix.DEEP_CUTS].orEmpty(), Color(0xff2e1860), Color(0xfff15694)),
+    PersonalMix(R.string.mix_chill, ranked[Mix.CHILL].orEmpty(), Color(0xff067d84), Color(0xff7ae1ae)),
+    PersonalMix(R.string.mix_energy, ranked[Mix.ENERGY].orEmpty(), Color(0xffd53513), Color(0xffff9b1b)),
+    PersonalMix(R.string.mix_throwback, ranked[Mix.THROWBACK].orEmpty(), Color(0xffae2443), Color(0xfffa9679)),
+    PersonalMix(R.string.mix_morning, ranked[Mix.MORNING].orEmpty(), Color(0xffa34716), Color(0xffffc65a)),
+    PersonalMix(R.string.mix_late_night, ranked[Mix.LATE_NIGHT].orEmpty(), Color(0xff241553), Color(0xff5964f2)),
     PersonalMix(R.string.lb_daily, playlists["daily-jams"].orEmpty(), Color(0xffdf3800), Color(0xffffd332)),
     PersonalMix(R.string.lb_weekly, playlists["weekly-jams"].orEmpty(), Color(0xff5922d6), Color(0xffed52fa)),
     PersonalMix(R.string.lb_explore, playlists["weekly-exploration"].orEmpty(), Color(0xff034592), Color(0xff13e3bf))
@@ -99,7 +112,7 @@ internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
         mix.tracks.asSequence().mapNotNull { it.mediaMetadata.artist?.toString() }.distinct().take(6).joinToString(", ")
     }
     Box(Modifier.width(width).heightIn(min = width * 1.33f).clip(RoundedCornerShape(12.dp))
-        .background(mix.base).musicTap(onClick = { playback.playFrom(mix.tracks, 0) })) {
+        .background(mix.base).musicTap(onClick = { playback.playAll(mix.tracks, shuffle = false) })) {
         Canvas(Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
@@ -111,6 +124,9 @@ internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
                 ))
             }
         }
+        Artwork(mix.tracks.first().cover(), Modifier.matchParentSize().graphicsLayer { alpha = .24f },
+            colorFilter = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) })
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.33f), Color.Transparent))))
         Column(Modifier.padding(18.dp)) {
             Text(stringResource(R.string.app_name), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             Text(stringResource(mix.title), Modifier.padding(top = 14.dp, bottom = width / 3),
