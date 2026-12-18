@@ -70,7 +70,7 @@ internal class VerseMotion {
         val jump = immediate || slot == null || focus < 0
         focus = target
         if (jump) {
-            list.scrollToItem(target)
+            if (slot?.offset != 0) list.scrollToItem(target)
             return
         }
         distance = slot.offset.toFloat()
@@ -101,22 +101,24 @@ internal fun Modifier.verseMotion(
     val rank = abs(index - motion.focus)
     val target = when {
         selected -> 1f
-        browsing -> .69f
-        else -> (.52f - rank.coerceAtMost(5) * .038f)
+        browsing -> .76f
+        else -> (.64f - rank.coerceAtMost(5) * .043f)
     }
     val ink by animateFloatAsState(target, tween(245), label = "Verse emphasis")
     val scale by animateFloatAsState(if (selected || browsing) 1f else .961f,
         spring(.84f, 225f), label = "Verse scale")
-    val blur = if (browsing || selected) 0f else (.65f + rank * .72f).coerceAtMost(3.8f)
+    val blur = if (browsing || selected) 0f else (rank * .45f).coerceAtMost(2.1f)
     val radius by animateFloatAsState(with(LocalDensity.current) { blur.dp.toPx() },
         tween(245), label = "Verse focus")
+    // A scroll changes only translation. Reuse the blur across those frames.
+    val effect = remember(radius) { if (radius < .5f) null else BlurEffect(radius, radius, TileMode.Decal) }
     return graphicsLayer {
         transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, .5f)
         scaleX = scale
         scaleY = scale
         alpha = ink
         translationY = motion.trailingOffset(index)
-        renderEffect = if (radius < .5f) null else BlurEffect(radius, radius, TileMode.Decal)
+        renderEffect = effect
     }
 }
 

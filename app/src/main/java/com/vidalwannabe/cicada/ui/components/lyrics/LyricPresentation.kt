@@ -4,7 +4,7 @@ import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Lyric
 
 /** An instrumental interval has a known end. Do not guess when an untimed
  * recording ends, or introduce gaps between overlapping vocal parts. */
-internal fun presentedLyrics(lines: List<Lyric>): List<Lyric> {
+internal fun presentedLyrics(lines: List<Lyric>, durationMs: Long? = null): List<Lyric> {
     if (lines.none { it.startTimestamp != null && it.content.isNotBlank() }) return lines
     var previousEnd = 0L
     return buildList {
@@ -17,6 +17,10 @@ internal fun presentedLyrics(lines: List<Lyric>): List<Lyric> {
             }
             add(line)
         }
+        // Only a known vocal end and a real track duration can bound an outro.
+        if (durationMs != null && durationMs > previousEnd && durationMs - previousEnd >= 2_400L &&
+            lines.lastOrNull { it.content.isNotBlank() }?.endTimestamp != null
+        ) add(Lyric(previousEnd, durationMs - 1))
     }
 }
 

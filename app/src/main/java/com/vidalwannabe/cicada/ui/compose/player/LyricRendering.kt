@@ -107,15 +107,16 @@ internal fun Verse(
 }
 
 @Composable
-internal fun Instrumental(line: Lyric, position: State<Long>) {
+internal fun Instrumental(line: Lyric, position: State<Long>, active: Boolean) {
     val start = line.startTimestamp ?: return
     val end = line.endTimestamp ?: return
     Canvas(Modifier.size(65.dp, 38.dp)) {
-        val ms = position.value
+        // Inactive rests should not invalidate their display lists every frame.
+        val ms = if (active) position.value else start
         val progress = lyricWordProgress(ms, start, end)
         val fade = ((end - ms).toFloat() / 380f).coerceIn(0f, 1f)
         repeat(3) { index ->
-            val phase = sin(((ms - start) / 260.0 - index * .63)).toFloat()
+            val phase = if (!active) 0f else sin(((ms - start) / 260.0 - index * .63)).toFloat()
             val lit = (progress * 3 - index).coerceIn(0f, 1f)
             drawCircle(Color.White.copy((.36f + lit * .64f) * fade),
                 (5.5f + phase * .85f).dp.toPx() * fade,

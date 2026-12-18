@@ -1,6 +1,9 @@
 package com.vidalwannabe.cicada.ui.compose.player
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -35,17 +38,26 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
     if (lyrics.isEmpty()) {
         var show by remember(track) { mutableStateOf(false) }
         LaunchedEffect(track) { delay(450); show = true }
-        if (show) Column(Modifier.fillMaxSize().padding(horizontal = 30.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(painterResource(R.drawable.ic_nowplaying_lyrics), null, Modifier.size(42.dp), secondary)
-            Text(stringResource(R.string.no_lyric_found), Modifier.padding(top = 12.dp), primary,
-                style = musicTypography.titleLarge, textAlign = TextAlign.Center)
+        AnimatedVisibility(show, enter = fadeIn(tween(220))) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 30.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(painterResource(R.drawable.ic_nowplaying_lyrics), null, Modifier.size(42.dp), secondary)
+                Text(stringResource(R.string.no_lyric_found), Modifier.padding(top = 12.dp), primary,
+                    style = musicTypography.titleLarge, textAlign = TextAlign.Center)
+            }
         }
         return
     }
-    key(track, lyrics) {
-        val lines = remember { presentedLyrics(lyrics) }
-        val list = rememberLazyListState()
+    val duration = player.duration.takeIf { it > 0 }
+    key(track, lyrics, duration) {
+        val lines = remember { presentedLyrics(lyrics, duration) }
+        val timeline = remember { LyricTimeline(lines) }
+        val list = rememberLazyListState(remember {
+            val now = player.currentPosition
+            val cues = timeline.visible(timeline.interval(now))
+            cues.firstOrNull { lines[it].content.isBlank() }
+                ?: LyricsSynchronizer.scrollTarget(lines, cues, now, -1) ?: 0
+        })
         val view = LocalView.current
         val motion = remember { VerseMotion() }
         val timed = remember { lines.any { it.startTimestamp != null } }
@@ -59,7 +71,6 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
             browsing = false
             generation++
         }
-        val timeline = remember { LyricTimeline(lines) }
         val interval by remember { derivedStateOf { timeline.interval(position.value) } }
         val active = remember(interval) { timeline.visible(interval) }
         LaunchedEffect(dragging, touching) {
@@ -78,10 +89,11 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
             val pause = active.firstOrNull { lines[it].content.isBlank() }
             val target = pause ?: LyricsSynchronizer.scrollTarget(lines, active, position.value, requestedLine)
                 ?: return@LaunchedEffect
-            motion.follow(list, target, immediate = requestedLine >= 0)
+            motion.follow(list, target, immediate = requestedLine >= 0 && target != motion.focus)
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val inset = if (!timed) 18.dp else (maxHeight * .13f).coerceIn(24.dp, 58.dp)
+            val inset = if (!timed) 26.dp else (maxHeight * .16f).coerceIn(24.dp, 84.dp)
+            val margin = if (maxWidth < 360.dp) 24.dp else 32.dp
             LazyColumn(
                 Modifier.fillMaxSize().lyricFade().pointerInput(Unit) {
                     awaitEachGesture {
@@ -115,12 +127,12 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
                             if (!player.isPlaying && player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) player.play()
                         } else Modifier
                     Column(Modifier.fillMaxWidth().then(seek)
-                        .verseMotion(row, motion, selected, browsing, alignEnd)
-                        .padding(start = if (alignEnd && duet) 66.dp else 32.dp,
-                            end = if (!alignEnd && duet) 66.dp else 32.dp,
+                        .verseMotion(row, motion, selected, browsing || !playing, alignEnd)
+                        .padding(start = if (alignEnd && duet) margin * 2 else margin,
+                            end = if (!alignEnd && duet) margin * 2 else margin,
                             top = if (background) 0.dp else 10.dp, bottom = 11.dp),
                         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
-                        if (line.content.isBlank() && start != null) Instrumental(line, position)
+                        if (line.content.isBlank() && start != null) Instrumental(line, position, selected)
                         else Verse(line, alignEnd, selected, position)
                     }
                 }

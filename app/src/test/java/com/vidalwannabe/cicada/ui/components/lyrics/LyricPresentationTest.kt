@@ -31,4 +31,15 @@ class LyricPresentationTest {
         val untimed = listOf(Lyric(content = "Free text"))
         assertSame(untimed, presentedLyrics(untimed))
     }
+
+    @Test fun outroRequiresKnownEndsAndEnoughSilence() {
+        val lines = listOf(Lyric(0, 5000, "Last line"))
+        assertEquals(lines, presentedLyrics(lines))
+        assertEquals(lines, presentedLyrics(lines, 7399))
+        assertEquals(lines + Lyric(5000, 7399), presentedLyrics(lines, 7400))
+        for (end in listOf(null, Long.MAX_VALUE, 9000L)) {
+            val incomplete = listOf(Lyric(0, end, "Last line"))
+            assertEquals(incomplete, presentedLyrics(incomplete, 8000))
+        }
+    }
 }
