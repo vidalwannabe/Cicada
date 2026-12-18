@@ -17,7 +17,6 @@ import androidx.media3.session.MediaController
 import com.vidalwannabe.cicada.designsystem.CicadaMotion
 import com.vidalwannabe.cicada.logic.CicadaPlaybackService
 import com.vidalwannabe.cicada.ui.components.lyrics.LyricClock
-import com.vidalwannabe.cicada.ui.compose.MusicEase
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -64,16 +63,16 @@ internal fun SyncLyricPosition(
 }
 
 @Stable
-internal class VerseMotion(density: Float) {
+internal class VerseMotion(private val density: Float) {
     // Reuse the platform blur effects across visible lines. Half-pixel steps
     // keep the transition smooth without allocating a shader per line and frame.
-    private val focusEffects = Array<RenderEffect?>((2.1f * density * 2f).roundToInt() + 1) { index ->
+    private val focusEffects = Array<RenderEffect?>((MAX_BLUR * density * 2f).roundToInt() + 1) { index ->
         if (index == 0) null else BlurEffect(index / 2f, index / 2f, TileMode.Decal)
     }
     fun effect(px: Float) = focusEffects[(px * 2f).roundToInt().coerceIn(focusEffects.indices)]
 
     private var distance by mutableFloatStateOf(0f)
-    private var progress by mutableFloatStateOf(1f)
+    private var elapsed by mutableFloatStateOf(1f)
     var focus by mutableIntStateOf(-1)
         private set
 
@@ -90,39 +89,50 @@ internal class VerseMotion(density: Float) {
         try {
             list.scroll {
                 var consumed = 0f
-                animate(0f, 1f, animationSpec = tween(CicadaMotion.LYRIC_SCROLL_MS.toInt(), easing = MusicEase)) { t, _ ->
-                    consumed += scrollBy(distance * t - consumed)
-                    progress = t
+                val spec = tween<Float>(CicadaMotion.LYRIC_SCROLL_MS.toInt(), easing = LinearEasing)
+                animate(0f, 1f, animationSpec = spec) { time, _ ->
+                    consumed += scrollBy(distance * verseProgress(time, 0) - consumed)
+                    elapsed = time
                 }
             }
         } finally {
-            progress = 1f
+            elapsed = 1f
         }
     }
 
-    // Lower lines follow the leading verse with a decreasing, bounded delay.
     fun trailingOffset(index: Int): Float {
-        val rank = (index - focus).coerceIn(0, 4)
-        return distance * progress * (1f - progress) * rank * .18f
+        val time = elapsed
+        if (time >= 1f) return 0f
+        val rank = if (distance > 0f) index - focus else focus - index
+        if (rank <= 0) return 0f
+        val lag = verseProgress(time, 0) - verseProgress(time, rank)
+        // Cap the separation when following a multi-line verse or a long seek.
+        return distance.coerceIn(-114f * density, 114f * density) * lag
+    }
+
+    companion object {
+        const val MAX_BLUR = 2.8f
     }
 }
 
 @Composable
 internal fun Modifier.verseMotion(
-    index: Int, motion: VerseMotion, selected: Boolean, browsing: Boolean, alignEnd: Boolean
+    index: Int, motion: VerseMotion, selected: Boolean, browsing: Boolean, playing: Boolean, alignEnd: Boolean
 ): Modifier {
     val rank = abs(index - motion.focus)
+    val clear = selected || browsing || !playing
     val target = when {
         selected -> 1f
-        browsing -> .76f
-        else -> (.62f - rank.coerceAtMost(5) * .043f)
+        browsing -> .78f
+        !playing -> .46f
+        else -> (.38f - .05f * rank).coerceAtLeast(.16f)
     }
-    val ink by animateFloatAsState(target, tween(245), label = "Verse emphasis")
-    val scale by animateFloatAsState(if (selected || browsing) 1f else .961f,
-        spring(.84f, 225f), label = "Verse scale")
-    val blur = if (browsing || selected) 0f else (rank * .65f).coerceAtMost(2.1f)
+    val ink by animateFloatAsState(target, tween(if (selected) CicadaMotion.LYRIC_FOCUS_MS else 315), label = "Verse emphasis")
+    val scale by animateFloatAsState(if (clear) 1f else .976f,
+        spring(.88f, 245f), label = "Verse scale")
+    val blur = if (clear) 0f else (.72f + rank * .61f).coerceAtMost(VerseMotion.MAX_BLUR)
     val radius by animateFloatAsState(with(LocalDensity.current) { blur.dp.toPx() },
-        tween(245), label = "Verse focus")
+        tween(if (clear) 180 else 300), label = "Verse focus")
     return graphicsLayer {
         compositingStrategy = CompositingStrategy.ModulateAlpha
         transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, .5f)

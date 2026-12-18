@@ -3,6 +3,8 @@ package com.vidalwannabe.cicada.ui.compose.player
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.designsystem.CicadaMotion
 import com.vidalwannabe.cicada.logic.utils.LrcUtils.Label
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Lyric
 import com.vidalwannabe.cicada.ui.components.lyrics.*
@@ -53,25 +56,23 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
     key(track, lyrics, duration) {
         val lines = remember { presentedLyrics(lyrics, duration) }
         val timeline = remember { LyricTimeline(lines) }
-        val list = rememberLazyListState(remember {
-            val now = player.currentPosition
-            val cues = timeline.visible(timeline.interval(now))
-            cues.firstOrNull { lines[it].content.isBlank() }
-                ?: LyricsSynchronizer.scrollTarget(lines, cues, now, -1) ?: 0
-        })
         val view = LocalView.current
         val density = LocalDensity.current.density
         val motion = remember(density) { VerseMotion(density) }
         val timed = remember { lines.any { it.startTimestamp != null } }
         val duet = remember { lines.any(Lyric::otherSpeaker) }
         var touching by remember { mutableStateOf(false) }
-        val dragging by list.interactionSource.collectIsDraggedAsState()
         var browsing by remember { mutableStateOf(false) }
         var generation by remember { mutableIntStateOf(0) }
         var requestedLine by remember { mutableIntStateOf(-1) }
         val position = remember(player) { mutableLongStateOf(player.currentPosition) }
         val interval by remember(position) { derivedStateOf { timeline.interval(position.longValue) } }
         val active = remember(interval) { timeline.visible(interval) }
+        val target = remember(interval, requestedLine) {
+            if (timed) timeline.scrollTarget(interval, active, requestedLine) else null
+        }
+        val list = rememberLazyListState(target ?: 0)
+        val dragging by list.interactionSource.collectIsDraggedAsState()
         val sweeping = active.any { lines[it].content.isBlank() || lines[it].wordTimestamps.isNotEmpty() }
         SyncLyricPosition(player, playing && timed, position, timeline.nextChange(interval), sweeping) {
             browsing = false
@@ -84,19 +85,19 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
                 browsing = false
             }
         }
-        LaunchedEffect(interval, touching, browsing, requestedLine, generation, motion) {
-            if (!timed || touching || browsing) return@LaunchedEffect
-            if (requestedLine >= 0 && requestedLine !in active) {
-                requestedLine = -1
-                return@LaunchedEffect
-            }
-            val pause = active.firstOrNull { lines[it].content.isBlank() }
-            val target = pause ?: LyricsSynchronizer.scrollTarget(lines, active, position.value, requestedLine)
-                ?: return@LaunchedEffect
+        LaunchedEffect(interval, requestedLine) {
+            if (requestedLine >= 0 && requestedLine !in active) requestedLine = -1
+        }
+        // A backing vocal can start or finish while the lead is still moving.
+        // Only a new destination or a user gesture should interrupt that scroll.
+        LaunchedEffect(target, touching, browsing, generation, motion) {
+            if (target == null || touching || browsing) return@LaunchedEffect
             motion.follow(list, target, immediate = requestedLine >= 0 && target != motion.focus)
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val inset = if (!timed) 26.dp else (maxHeight * .16f).coerceIn(24.dp, 84.dp)
+            // The controls animate the viewport height. Keep the singing line
+            // anchored when they disappear or return.
+            val inset = if (!timed) 26.dp else minOf(maxWidth * .18f, 76.dp, maxHeight * .28f)
             val margin = if (maxWidth < 360.dp) 24.dp else 32.dp
             LazyColumn(
                 Modifier.fillMaxSize().lyricFade().pointerInput(Unit) {
@@ -130,14 +131,25 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
                             player.seekTo(start)
                             if (!player.isPlaying && player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) player.play()
                         } else Modifier
+                    if (line.content.isBlank() && start != null) {
+                        // A future instrumental break must not leave an empty verse
+                        // between lyrics. Keep the outgoing slot until scrolling settles.
+                        AnimatedVisibility(selected,
+                            enter = expandVertically(tween(230), expandFrom = Alignment.Top) + fadeIn(tween(160)),
+                            exit = fadeOut(tween(CicadaMotion.LYRIC_SCROLL_MS.toInt()))) {
+                            Box(Modifier.fillMaxWidth().padding(horizontal = margin, vertical = 10.dp)) {
+                                Instrumental(line, position)
+                            }
+                        }
+                        return@items
+                    }
                     Column(Modifier.fillMaxWidth().then(seek)
-                        .verseMotion(row, motion, selected, browsing || !playing, alignEnd)
+                        .verseMotion(row, motion, selected, browsing, playing, alignEnd)
                         .padding(start = if (alignEnd && duet) margin * 2 else margin,
                             end = if (!alignEnd && duet) margin * 2 else margin,
                             top = if (background) 0.dp else 10.dp, bottom = 11.dp),
                         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
-                        if (line.content.isBlank() && start != null) Instrumental(line, position, selected)
-                        else Verse(line, alignEnd, selected, position)
+                        Verse(line, alignEnd, selected, position)
                     }
                 }
             }

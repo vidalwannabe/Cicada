@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vidalwannabe.cicada.designsystem.CicadaMotion
 import com.vidalwannabe.cicada.logic.utils.LrcUtils.Label
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Lyric
 import com.vidalwannabe.cicada.ui.compose.musicTypography
@@ -55,29 +56,34 @@ private fun TextLayoutResult.runs(lyric: Lyric) = buildList {
     }
 }
 
-private fun Modifier.reveal(runs: List<WordRun>, clock: State<Long>) =
+private const val WAITING_INK = .53f
+
+private fun Modifier.reveal(runs: List<WordRun>, clock: State<Long>, strength: State<Float>) =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val waiting = Color.White.copy(.42f)
-        val feather = 10.dp.toPx()
+        val waiting = Color.White.copy(1f - WAITING_INK)
+        val feather = 12.dp.toPx()
         // Translate a cached shader with the active word instead of allocating one per frame.
-        val forward = Brush.horizontalGradient(listOf(Color.White, waiting), -feather, feather)
-        val reverse = Brush.horizontalGradient(listOf(waiting, Color.White), -feather, feather)
+        val forward = Brush.horizontalGradient(listOf(Color.Transparent, waiting), -feather, feather)
+        val reverse = Brush.horizontalGradient(listOf(waiting, Color.Transparent), -feather, feather)
         onDrawWithContent {
             drawContent()
             val ms = clock.value
+            // Fade in the word mask with the line. Applying it in one frame
+            // would darken the new line just before it lights up.
+            val alpha = strength.value
             for (run in runs) {
                 if (ms >= run.end) continue
                 val origin = Offset(run.left, run.top)
                 val area = Size(run.right - run.left, run.bottom - run.top)
                 if (ms <= run.start) {
-                    drawRect(waiting, origin, area, blendMode = BlendMode.DstIn)
+                    drawRect(waiting, origin, area, alpha = alpha, blendMode = BlendMode.DstOut)
                 } else {
                     val part = lyricWordProgress(ms, run.start, run.end)
                     val advance = (area.width + feather * 2f) * part - feather
                     val edge = if (run.rtl) run.right - advance else run.left + advance
                     translate(left = edge) {
                         drawRect(if (run.rtl) reverse else forward, Offset(run.left - edge, run.top),
-                            area, blendMode = BlendMode.DstIn)
+                            area, alpha = alpha, blendMode = BlendMode.DstOut)
                     }
                 }
             }
@@ -93,16 +99,19 @@ internal fun Verse(
         line.startTimestamp == null -> 23.sp
         line.label == Label.Background -> 22.sp
         screen.screenHeightDp < 500 -> 26.sp
-        screen.screenWidthDp < 360 -> 29.sp
-        else -> 33.sp
+        else -> (screen.screenWidthDp * .085f).coerceIn(27f, 34f).sp
     }
     var measured by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
-    val timed = selected && line.wordTimestamps.isNotEmpty()
+    val mask = if (line.wordTimestamps.isNotEmpty()) animateFloatAsState(
+        if (selected) 1f else 0f, tween(CicadaMotion.LYRIC_FOCUS_MS), label = "Word emphasis"
+    ) else null
+    val timed = selected && mask != null
     val parts = if (timed) remember(line, measured) { measured?.runs(line).orEmpty() } else emptyList()
     val alignment = if (alignEnd) TextAlign.End else TextAlign.Start
-    Text(line.content, Modifier.fillMaxWidth().then(if (timed && parts.isNotEmpty())
-        Modifier.reveal(parts, position) else Modifier),
-        color = primary, fontSize = font, lineHeight = font * 1.18f, style = musicTypography.headlineLarge,
+    Text(line.content, Modifier.fillMaxWidth().then(if (mask != null && parts.isNotEmpty())
+        Modifier.reveal(parts, position, mask) else Modifier),
+        color = if (timed && measured == null) primary.copy(WAITING_INK) else primary,
+        fontSize = font, lineHeight = font * 1.21f, style = musicTypography.headlineLarge,
         letterSpacing = (-.52).sp, textAlign = alignment,
         onTextLayout = { if (line.wordTimestamps.isNotEmpty()) measured = it })
     if (line.translationContent.isNotBlank()) {
@@ -112,16 +121,16 @@ internal fun Verse(
 }
 
 @Composable
-internal fun Instrumental(line: Lyric, position: State<Long>, active: Boolean) {
+internal fun Instrumental(line: Lyric, position: State<Long>) {
     val start = line.startTimestamp ?: return
     val end = line.endTimestamp ?: return
     Canvas(Modifier.size(65.dp, 38.dp)) {
-        // Inactive rests should not invalidate their display lists every frame.
-        val ms = if (active) position.value else start
+        val ms = position.value
+        if (ms !in start..end) return@Canvas
         val progress = lyricWordProgress(ms, start, end)
-        val fade = ((end - ms).toFloat() / 380f).coerceIn(.36f, 1f)
+        val fade = ((end - ms).toFloat() / 380f).coerceIn(0f, 1f)
         repeat(3) { index ->
-            val phase = if (!active) 0f else sin(((ms - start) / 260.0 - index * .63)).toFloat()
+            val phase = sin(((ms - start) / 260.0 - index * .63)).toFloat()
             val lit = (progress * 3 - index).coerceIn(0f, 1f)
             drawCircle(Color.White.copy((.36f + lit * .64f) * fade),
                 (5.5f + phase * .85f).dp.toPx() * fade,

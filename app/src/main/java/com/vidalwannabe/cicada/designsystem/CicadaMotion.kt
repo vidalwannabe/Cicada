@@ -6,6 +6,7 @@ internal object CicadaMotion {
     const val BACKGROUND_FRAME_MS = 34L
     const val PANEL_TRANSITION_MS = 350L
     const val LYRIC_SCROLL_MS = 600L
+    const val LYRIC_FOCUS_MS = 185
     const val ARTWORK_SCALE_MS = 300L
     const val SCRUB_HOLD_MS = 300L
     const val CONTROLS_FADE_MS = 100L

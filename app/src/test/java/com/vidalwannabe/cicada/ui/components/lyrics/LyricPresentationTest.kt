@@ -1,5 +1,6 @@
 package com.vidalwannabe.cicada.ui.components.lyrics
 
+import com.vidalwannabe.cicada.logic.utils.LrcUtils.Label
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Lyric
 import org.junit.Assert.*
 import org.junit.Test
@@ -56,5 +57,21 @@ class LyricPresentationTest {
             val incomplete = listOf(Lyric(0, end, "Last line"))
             assertEquals(incomplete, presentedLyrics(incomplete, 8000))
         }
+    }
+
+    @Test fun scrollingKeepsTheLeadThroughBackingVocalsAndFollowsOnlyTheCurrentBreak() {
+        val lines = presentedLyrics(listOf(Lyric(0, 3_000, "Lead"),
+            Lyric(200, 850, "Echo", label = Label.Background), Lyric(6_000, 8_000, "Next")))
+        val timeline = LyricTimeline(lines)
+        fun target(ms: Long): Int? {
+            val interval = timeline.interval(ms)
+            return timeline.scrollTarget(interval, timeline.visible(interval), -1)
+        }
+        assertEquals(0, target(0))
+        assertEquals(0, target(200))
+        assertEquals(0, target(851))
+        assertEquals(2, target(3_500))
+        assertEquals(3, target(6_000))
+        assertEquals(0, target(250))
     }
 }

@@ -42,6 +42,12 @@ internal class LyricTimeline(private val lines: List<Lyric>) {
     fun visible(interval: Int) = if (interval == 0) emptyList()
         else LyricsSynchronizer.activeLines(lines, changes[interval - 1])
 
+    fun scrollTarget(interval: Int, active: List<Int>, requested: Int): Int? {
+        val at = changes.getOrNull(interval - 1) ?: 0L
+        return active.firstOrNull { lines[it].content.isBlank() }
+            ?: LyricsSynchronizer.scrollTarget(lines, active, at, requested)
+    }
+
     fun nextChange(interval: Int) = changes.getOrNull(interval)
 }
 
