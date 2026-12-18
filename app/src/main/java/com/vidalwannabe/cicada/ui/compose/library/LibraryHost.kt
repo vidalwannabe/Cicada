@@ -43,6 +43,7 @@ internal val LocalPlayerInset = compositionLocalOf { 0.dp }
 
 internal enum class Page(val categoryTitle: Int? = null) {
     ALBUM, ARTIST, ALBUM_ARTIST, GENRE, DATE, PLAYLIST, DETAILS, FAVORITES, RECENT,
+    MOODS, DECADES,
     PLAYLISTS(R.string.category_playlists),
     ARTISTS(R.string.category_artists),
     ALBUMS(R.string.category_albums),
@@ -156,7 +157,9 @@ internal fun LibraryHost(
                 actions.SelectionHost(backEnabled && path == stack) {
                     val route = path.lastOrNull()
                     if (route != null) {
-                        if (route.page == Page.RECENT) {
+                        if (route.page == Page.MOODS || route.page == Page.DECADES) {
+                            actions.StationBrowser(feed.recommendations, route.page == Page.MOODS, back)
+                        } else if (route.page == Page.RECENT) {
                             LibraryPage(stringResource(R.string.home_recently_played), back) {
                                 actions.Recent(feed)
                             }

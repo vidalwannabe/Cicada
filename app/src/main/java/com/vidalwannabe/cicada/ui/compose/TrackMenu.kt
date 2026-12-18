@@ -1,5 +1,6 @@
 package com.vidalwannabe.cicada.ui.compose
 
+import com.vidalwannabe.cicada.ui.compose.library.playStation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -139,6 +140,10 @@ internal fun TrackMenu(
                     library.setFavorite(id, !saved, activity.applicationContext)
                 }, icon = if (saved) R.drawable.ic_star_filled else R.drawable.ic_star)
             }
+            if (current != null) MenuAction({ Text(stringResource(R.string.radio_create)) }, {
+                menu.dismiss()
+                activity.playStation(listOf(current), related = true)
+            }, icon = R.drawable.ic_radio)
             request.onSelect?.let { begin ->
                 MenuAction(text = { Text(stringResource(R.string.select_songs)) }, icon = R.drawable.ic_check_mark,
                     onClick = { menu.dismiss(); begin() })

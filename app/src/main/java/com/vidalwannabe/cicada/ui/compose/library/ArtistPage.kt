@@ -143,6 +143,10 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                 Box {
                     MusicIconButton(R.drawable.ic_ellipsis, R.string.player_more, tint = tint, background = circle) { menu = true }
                     CicadaMenu(menu, { menu = false }) {
+                        MenuAction({ Text(stringResource(R.string.radio_create)) }, {
+                            menu = false
+                            activity.playStation(songs, related = true)
+                        }, songs.isNotEmpty(), R.drawable.ic_radio)
                         MenuAction({ Text(stringResource(R.string.music_shuffle)) }, {
                             menu = false
                             playback.playAll(songs, true)

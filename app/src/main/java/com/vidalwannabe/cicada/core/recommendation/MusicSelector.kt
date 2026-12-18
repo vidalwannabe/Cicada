@@ -10,9 +10,12 @@ private const val MIX = 30
 
 /** Keep only the best candidates for each shelf, even in very large libraries. */
 private class Selection(private val limit: Int = STATION) {
-    private data class Candidate(val song: Song, val score: Double)
-    private val byScore = compareBy<Candidate> { it.score }.thenByDescending { it.song.id }
-    private val best = PriorityQueue(byScore)
+    private class Candidate(val song: Song, val score: Double) : Comparable<Candidate> {
+        override fun compareTo(other: Candidate): Int =
+            if (score == other.score) other.song.id.compareTo(song.id) else score.compareTo(other.score)
+    }
+
+    private val best = PriorityQueue<Candidate>()
 
     fun add(song: Song, score: Double) {
         if (best.size >= limit) {
@@ -23,24 +26,29 @@ private class Selection(private val limit: Int = STATION) {
         best.offer(Candidate(song, score))
     }
 
-    fun ordered() = best.sortedWith(byScore.reversed()).map { it.song }
+    fun ordered() = best.sortedDescending().map { it.song }
 }
 
 /** Respect ranking while spacing artists apart, including at refill boundaries. */
 private fun List<Song>.spaced(limit: Int = STATION, previous: String? = null): List<Song> {
     if (size < 2 || all { it.artist == first().artist }) return take(limit)
     val pending = toMutableList()
-    val remaining = groupingBy { it.artist }.eachCountTo(HashMap())
     return buildList {
         var artist = previous
         while (pending.isNotEmpty() && size < limit) {
-            // Reserve alternating slots for a majority artist before the tail becomes all repeats.
-            val required = remaining.entries.firstOrNull { it.key != artist && it.value * 2 > pending.size }?.key
-            val next = pending.indexOfFirst {
-                if (required != null) it.artist == required else it.artist != artist
-            }.coerceAtLeast(0)
+            val next = pending.indexOfFirst { it.artist != artist }
+            if (next < 0) {
+                // The tail is all one artist. Fill available gaps before repeating.
+                var gap = size - 1
+                for (song in pending) {
+                    if (size == limit) break
+                    while (gap >= 0 && (get(gap).artist == artist ||
+                            (if (gap > 0) get(gap - 1).artist else previous) == artist)) gap--
+                    if (gap < 0) add(song) else add(gap--, song)
+                }
+                break
+            }
             val song = pending.removeAt(next)
-            remaining[song.artist] = remaining.getValue(song.artist) - 1
             add(song)
             artist = song.artist
         }
@@ -112,13 +120,16 @@ internal class MusicSelector(
         return score
     }
 
-    private fun smartScore(rule: SmartRule, song: Song, usage: Usage): Double? = when (rule) {
-        SmartRule.NEVER_PLAYED -> if (usage.plays == 0) preference(song, usage) else null
-        SmartRule.MOST_PLAYED -> if (usage.plays > 0) usage.plays.toDouble() else null
-        SmartRule.RECENTLY_ADDED -> if (song.added > 0) song.added.toDouble() else null
-        SmartRule.REDISCOVER -> if (usage.latest in 1..(now - 30 * DAY)) -usage.latest.toDouble() else null
-        SmartRule.FAVORITES -> if (song.id in favorites) jitter(song) else null
-        SmartRule.LOSSLESS -> if (song.lossless) preference(song, usage) else null
+    private fun Selection.consider(rule: SmartRule?, song: Song, usage: Usage, score: Double) {
+        when (rule) {
+            null -> add(song, score)
+            SmartRule.NEVER_PLAYED -> if (usage.plays == 0) add(song, score)
+            SmartRule.MOST_PLAYED -> if (usage.plays > 0) add(song, usage.plays.toDouble())
+            SmartRule.RECENTLY_ADDED -> if (song.added > 0) add(song, song.added.toDouble())
+            SmartRule.REDISCOVER -> if (usage.latest in 1..(now - 30 * DAY)) add(song, -usage.latest.toDouble())
+            SmartRule.FAVORITES -> if (song.id in favorites) add(song, jitter(song))
+            SmartRule.LOSSLESS -> if (song.lossless) add(song, score)
+        }
     }
 
     fun playlist(filter: SmartPlaylist): List<Song> {
@@ -128,9 +139,7 @@ internal class MusicSelector(
             if (filter.mood != null && !song.has(filter.mood)) continue
             if (filter.decade != null && song.decade != filter.decade) continue
             val usage = stats[song.id] ?: unheard
-            val score = if (filter.rule == null) preference(song, usage)
-                else smartScore(filter.rule, song, usage) ?: continue
-            result.add(song, score)
+            result.consider(filter.rule, song, usage, preference(song, usage))
         }
         return result.ordered()
     }
@@ -146,7 +155,7 @@ internal class MusicSelector(
     )
 
     fun feed(checkActive: () -> Unit = {}): Feed {
-        val smart = SmartRule.entries.associateWith { Selection() }
+        val smart = Array(SmartRule.entries.size) { Selection() }
         val mixes = Mix.entries.associateWith { Selection() }
         val moods = Mood.entries.associateWith { Selection() }
         val genres = HashMap<String, Selection>()
@@ -163,10 +172,12 @@ internal class MusicSelector(
             fallback.add(song, score)
             for (name in song.genres) genres.getOrPut(name) { Selection() }.add(song, score)
             if (song.decade > 0) decades.getOrPut(song.decade) { Selection() }.add(song, score)
-            for (mood in Mood.entries) if (song.has(mood)) moods.getValue(mood).add(song, score)
-            for (rule in SmartRule.entries) {
-                smartScore(rule, song, usage)?.let { smart.getValue(rule).add(song, it) }
+            var flags = song.moods
+            while (flags != 0) {
+                moods.getValue(Mood.entries[flags.countTrailingZeroBits()]).add(song, score)
+                flags = flags and (flags - 1)
             }
+            for (r in smart.indices) smart[r].consider(SmartRule.entries[r], song, usage, score)
             if (plays > 0) {
                 val rotation = (recentPlays[song.id] ?: 0) * 2.0 + ln(1.0 + plays) + if (recent) 1.0 else 0.0
                 mixes.getValue(Mix.ROTATION).add(song, rotation)
@@ -185,7 +196,7 @@ internal class MusicSelector(
                 mixes.getValue(Mix.LATE_NIGHT).add(song, usage.night * 2.0 + score)
             }
         }
-        val playlists = smart.mapValues { it.value.ordered() }.filterValues { it.isNotEmpty() }
+        val playlists = SmartRule.entries.associateWith { smart[it.ordinal].ordered() }.filterValues { it.isNotEmpty() }
         val moodsResult = moods.mapValues { it.value.ordered().spaced() }.filterValues { it.isNotEmpty() }
         val all = fallback.ordered()
         val discovery = mixes.getValue(Mix.DISCOVERY).ordered().ifEmpty { all }.spaced()

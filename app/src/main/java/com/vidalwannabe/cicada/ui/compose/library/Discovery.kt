@@ -1,6 +1,9 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
 import androidx.compose.foundation.Canvas
+import com.vidalwannabe.cicada.core.recommendation.Mood
+import com.vidalwannabe.cicada.core.recommendation.Recommendations
+import com.vidalwannabe.cicada.ui.MainActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -102,45 +105,91 @@ internal fun LibraryActions.Recent(feed: HomeFeed) {
     }
 }
 
-private data class Station(val title: String, val tracks: List<MediaItem>, val art: Any?, val accent: Color, val artist: Boolean = false)
+private data class Station(
+    val title: String, val tracks: List<MediaItem>, val art: Any?, val accent: Color,
+    val artist: Boolean = false, val genre: String? = null, val mood: Mood? = null
+)
+
+private fun MainActivity.tunedStations(engine: Recommendations, moods: Boolean): List<Station> =
+    if (moods) engine.moods.map { (mood, tracks) ->
+        Station(getString(mood.titleRes), tracks, tracks.first().cover(), stationColor(mood.ordinal), mood = mood)
+    } else engine.decades.map { (year, tracks) ->
+        Station(getString(R.string.decade_title, year), tracks, tracks.first().cover(), stationColor(year / 10))
+    }
+
+private fun LibraryActions.tune(station: Station) =
+    activity.playStation(station.tracks, station.artist, station.genre, station.mood)
+
+@Composable
+internal fun LibraryActions.StationBrowser(engine: Recommendations, moods: Boolean, back: () -> Unit) {
+    val stations = remember(engine, moods) { activity.tunedStations(engine, moods) }
+    LibraryPage(stringResource(if (moods) R.string.category_moods else R.string.category_decades), back) {
+        if (stations.isEmpty()) {
+            MusicEmpty(R.drawable.ic_radio, stringResource(R.string.discovery_no_stations), Modifier.padding(bottom = LocalPlayerInset.current),
+                stringResource(if (moods) R.string.radio_mood_empty else R.string.radio_decade_empty))
+        } else LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
+            contentPadding = PaddingValues(start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(stations.size) { index ->
+                val station = stations[index]
+                StationCard(station, Modifier.fillMaxWidth()) { tune(station) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LibraryActions.MoodShelf(engine: Recommendations) {
+    StationShelf(remember(engine) { activity.tunedStations(engine, true) }) { tune(it) }
+}
 
 @Composable
 internal fun LibraryActions.Radio(feed: HomeFeed) {
-    val genres = library.genreItemList.observeValue().orEmpty()
-    val libraryTracks = library.mediaItemList.observeValue().orEmpty()
-    val genreStations = remember(genres) { genres.filter { it.songList.isNotEmpty() }.mapIndexed { i, genre ->
-        Station(genre.title.orEmpty(), genre.songList, genre.songList.firstOrNull()?.cover(), stationColor(i))
-    } }
-    val artistStations = remember(feed.spotlight) { feed.spotlight.filter { it.songList.isNotEmpty() }.take(16).mapIndexed { i, artist ->
-        Station(artist.title.orEmpty(), artist.songList, artist.portrait(), stationColor(i + 2), artist = true)
-    } }
-    val allTracks = remember(libraryTracks) { libraryTracks.distinctBy { it.mediaId } }
-    if (allTracks.isEmpty()) {
+    val engine = feed.recommendations
+    val all = library.mediaItemList.observeValue() ?: return
+    if (all.isEmpty()) {
         MusicEmpty(R.drawable.tab_radio, stringResource(R.string.radio_yours), Modifier.padding(bottom = LocalPlayerInset.current),
             stringResource(R.string.discovery_no_stations))
         return
     }
-    val heroStation = Station(stringResource(R.string.radio_yours), allTracks,
-        feed.spotlight.firstOrNull()?.portrait() ?: allTracks.first().cover(), Color(0xff6658d3))
-    val explore = remember(allTracks, feed.recentlyPlayed) {
-        val recent = feed.recentlyPlayed.map { it.mediaId }.toSet()
-        allTracks.filterNot { it.mediaId in recent }.ifEmpty { allTracks }
-    }
+    val genres = remember(engine) { engine.genres.entries.mapIndexed { i, (name, tracks) ->
+        Station(name, tracks, tracks.first().cover(), stationColor(i), genre = name)
+    } }
+    val artists = remember(feed.spotlight) { feed.spotlight.filter { it.songList.isNotEmpty() }.take(16).mapIndexed { i, artist ->
+        Station(artist.title.orEmpty(), artist.songList, artist.portrait(), stationColor(i + 2), artist = true)
+    } }
+    val decades = remember(engine) { activity.tunedStations(engine, false) }
+    val yours = engine.yours.ifEmpty { all.take(100) }
+    val hero = Station(stringResource(R.string.radio_yours), yours, feed.spotlight.firstOrNull()?.portrait()
+        ?: yours.first().cover(), Color(0xff6658d3))
     LazyColumn(contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 24.dp)) {
-        item { RadioHero(heroStation) { if (heroStation.tracks.isNotEmpty()) playback.playAll(heroStation.tracks, shuffle = true) } }
+        item { RadioHero(hero) { tune(hero) } }
         homeSection(R.string.radio_stations) {
-            Column(Modifier.padding(horizontal = PageMargin)) {
-                Text(stringResource(R.string.radio_local), Modifier.padding(bottom = 12.dp),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                StationWideCard(stringResource(R.string.radio_discovery), Station("", explore,
-                    explore.first().cover(), Color(0xffd84b72))) { playback.playAll(explore, shuffle = true) }
+            Column(Modifier.padding(horizontal = PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.radio_local), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PersonalStations(feed)
             }
         }
-        homeSection(R.string.radio_by_genre, genreStations.isNotEmpty()) {
-            StationShelf(genreStations) { playback.playAll(it.tracks, shuffle = true) }
+        homeSection(R.string.radio_by_artist, artists.isNotEmpty()) { StationShelf(artists) { tune(it) } }
+        homeSection(R.string.radio_by_genre, genres.isNotEmpty()) { StationShelf(genres) { tune(it) } }
+        homeSection(R.string.radio_by_mood, engine.moods.isNotEmpty(), onAction = { open(Route(Page.MOODS)) }) {
+            MoodShelf(engine)
         }
-        homeSection(R.string.radio_by_artist, artistStations.isNotEmpty()) {
-            StationShelf(artistStations) { playback.playAll(it.tracks, shuffle = true) }
+        homeSection(R.string.radio_by_decade, decades.isNotEmpty(), onAction = { open(Route(Page.DECADES)) }) {
+            StationShelf(decades) { tune(it) }
+        }
+    }
+}
+
+@Composable
+internal fun LibraryActions.PersonalStations(feed: HomeFeed) {
+    val choices = listOf(R.string.radio_discovery to feed.recommendations.discovery,
+        R.string.radio_favorites to feed.favorites)
+    choices.forEachIndexed { i, (label, tracks) ->
+        if (tracks.isNotEmpty()) {
+            val station = Station(stringResource(label), tracks, tracks.first().cover(), stationColor(i + 1))
+            StationWideCard(station.title, station) { tune(station) }
         }
     }
 }
@@ -202,16 +251,21 @@ private fun StationWideCard(title: String, station: Station, onClick: () -> Unit
 private fun StationShelf(stations: List<Station>, onPlay: (Station) -> Unit) {
     androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(stations, key = { it.title + it.tracks.firstOrNull()?.mediaId.orEmpty() }) { station ->
-            Column(Modifier.width(174.dp).musicTap(onClick = { onPlay(station) })) {
-                StationArtwork(station, Modifier.fillMaxWidth().aspectRatio(1f))
-                Text(if (station.artist) stringResource(R.string.radio_artist, station.title) else station.title,
-                    Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(pluralStringResource(R.plurals.discovery_station_description, station.tracks.size, station.tracks.size),
-                    Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            StationCard(station, Modifier.width(174.dp)) { onPlay(station) }
         }
+    }
+}
+
+@Composable
+private fun StationCard(station: Station, modifier: Modifier, onPlay: () -> Unit) {
+    Column(modifier.musicTap(onClick = onPlay)) {
+        StationArtwork(station, Modifier.fillMaxWidth().aspectRatio(1f))
+        Text(if (station.artist) stringResource(R.string.radio_artist, station.title) else station.title,
+            Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(pluralStringResource(R.plurals.discovery_station_description, station.tracks.size, station.tracks.size),
+            Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

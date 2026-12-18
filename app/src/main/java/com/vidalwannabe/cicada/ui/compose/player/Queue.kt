@@ -32,6 +32,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vidalwannabe.cicada.core.playback.CONTINUE_QUEUE
+import com.vidalwannabe.cicada.core.playback.RadioSession
+import com.vidalwannabe.cicada.logic.appPreferences
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -170,6 +176,14 @@ internal fun Queue(
                     Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                     else -> Player.REPEAT_MODE_OFF
                 }
+            }
+            val prefs = LocalContext.current.appPreferences()
+            val continuous by preferenceValue(prefs, CONTINUE_QUEUE) { prefs.getBoolean(CONTINUE_QUEUE, false) }
+            val station by RadioSession.active.collectAsStateWithLifecycle()
+            QueueToggle(Modifier.weight(1f), R.drawable.ic_infinity, R.string.radio_autoplay,
+                continuous || station, queue.editable) { enabled ->
+                if (!enabled) RadioSession.reset()
+                prefs.edit { putBoolean(CONTINUE_QUEUE, enabled) }
             }
             QueueToggle(Modifier.weight(1f), R.drawable.ic_timer_24dp, R.string.player_timer,
                 timerOn, true) { openTimer() }

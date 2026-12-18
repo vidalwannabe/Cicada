@@ -70,7 +70,7 @@ internal fun <T : Store.Item> List<T>?.resolve(route: Route): T? {
 @Composable
 internal fun LibraryActions.DetailPage(route: Route, back: () -> Unit) {
     when (route.page) {
-        Page.RECENT -> error("Recent belongs to the home feed")
+        Page.MOODS, Page.DECADES, Page.RECENT -> error("Handled by the library host")
         Page.ALBUM -> {
             val album = library.albumItemList.observeValue().resolve(route)
             if (album == null) MissingItem(back) else {

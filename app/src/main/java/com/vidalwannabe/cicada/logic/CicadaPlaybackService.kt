@@ -18,6 +18,9 @@
 package com.vidalwannabe.cicada.logic
 
 import com.vidalwannabe.cicada.logic.utils.PlayCounts
+import com.vidalwannabe.cicada.core.playback.AutoQueue
+import com.vidalwannabe.cicada.core.playback.CONTINUE_QUEUE
+import com.vidalwannabe.cicada.core.playback.RadioSession
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -131,11 +134,13 @@ class CicadaPlaybackService : MediaLibraryService(), MediaSessionService.Listene
     private lateinit var handler: Handler
     private lateinit var nm: NotificationManagerCompat
     private lateinit var lastPlayedManager: LastPlayedManager
-    private val lyricsScope = MainScope()
+    private val serviceScope = MainScope()
+    private val autoQueue = AutoQueue(serviceScope)
     private var lyricsJob: Job? = null
     private var lyricsMediaId: String? = null
     private val playbackPreferences = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
+            CONTINUE_QUEUE -> controller?.let { autoQueue.update(it, prefs) }
             LocalLyrics.FOLDER, "trim_lyrics" -> loadLyrics(controller?.currentMediaItem)
             "skip_silence" -> endedWorkaroundPlayer?.exoPlayer?.skipSilenceEnabled =
                 prefs.getBooleanStrict("skip_silence", false)
@@ -388,7 +393,8 @@ class CicadaPlaybackService : MediaLibraryService(), MediaSessionService.Listene
         handler.removeCallbacks(timer)
         playCounts.pause()
         prefs.unregisterOnSharedPreferenceChangeListener(playbackPreferences)
-        lyricsScope.cancel()
+        serviceScope.cancel()
+        RadioSession.reset()
         instanceForWidgetAndLyricsOnly = null
         // Important: this must happen before sending stop() as that changes state ENDED -> IDLE
         lastPlayedManager.save()
@@ -550,7 +556,7 @@ class CicadaPlaybackService : MediaLibraryService(), MediaSessionService.Listene
         val playing = mediaSession?.player?.currentMediaItem
         val uri = playing?.takeIf { it.mediaId == item.mediaId }?.localConfiguration?.uri
             ?: item.localConfiguration?.uri
-        lyricsJob = lyricsScope.launch {
+        lyricsJob = serviceScope.launch {
             val local = if (checkFiles && uri?.scheme == "file") {
                 withContext(Dispatchers.IO) {
                     uri.path?.let { path ->
@@ -586,6 +592,10 @@ class CicadaPlaybackService : MediaLibraryService(), MediaSessionService.Listene
     override fun onEvents(player: Player, events: Player.Events) {
         super.onEvents(player, events)
         playCounts.onEvents(player, events)
+        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_REPEAT_MODE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) {
+            autoQueue.update(player, prefs)
+        }
         // if timeline changed, handle shuffle update in onTimelineChanged() instead
         // (onTimelineChanged() runs before both this callback and onShuffleModeEnabledChanged(),
         // which means shuffleFactory != null is not a valid check)

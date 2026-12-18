@@ -55,6 +55,10 @@ internal fun LibraryActions.AlbumMenu(album: Store.Album, expanded: Boolean, onD
                 playback.playAll(orderAlbumTracks(album.songList), shuffle = true)
             }
         )
+        MenuAction({ Text(stringResource(R.string.radio_create)) }, {
+            onDismiss()
+            activity.playStation(album.songList, related = true)
+        }, hasTracks, R.drawable.ic_radio)
         album.creditedArtists().forEach { name ->
             MenuAction(
                 text = { Text(stringResource(R.string.go_to_name, name)) }, icon = R.drawable.ic_groups,

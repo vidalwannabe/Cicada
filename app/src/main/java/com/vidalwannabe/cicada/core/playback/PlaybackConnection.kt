@@ -144,6 +144,7 @@ internal class PlaybackConnection(
 
     private fun start(items: List<MediaItem>, plan: QueueStart) {
         val player = active.value ?: return
+        RadioSession.reset()
         plan.shuffle?.let { player.shuffleModeEnabled = it }
         if (plan.resetRepeat) player.repeatMode = Player.REPEAT_MODE_OFF
         if (plan.shuffle == true) {
