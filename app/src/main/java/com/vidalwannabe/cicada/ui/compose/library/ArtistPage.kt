@@ -73,7 +73,8 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
         label = "Artist toolbar")
     val tint by animateColorAsState(if (collapsed) MaterialTheme.colorScheme.primary else Color.White,
         label = "Artist actions")
-    val circle = if (collapsed) colorResource(R.color.music_control) else Color.Black.copy(.32f)
+    val circle by animateColorAsState(if (collapsed) colorResource(R.color.music_control)
+        else Color.Black.copy(.32f), label = "Artist button surface")
     val selection = LocalSongSelection.current
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
@@ -127,9 +128,12 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                 .height(46.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusicIconButton(R.drawable.ic_back_chevron, R.string.navigate_back,
                     tint = tint, background = circle, onClick = back)
-                Text(if (collapsed) name else "", Modifier.weight(1f).padding(start = 37.dp),
-                    style = musicTypography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                androidx.compose.animation.Crossfade(collapsed, Modifier.weight(1f).padding(start = 44.dp),
+                    animationSpec = androidx.compose.animation.core.tween(165), label = "Artist title") { show ->
+                    Text(if (show) name else "", Modifier.fillMaxWidth(), style = musicTypography.titleMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
                 MusicIconButton(if (saved) R.drawable.ic_star_filled else R.drawable.ic_star,
                     if (saved) R.string.player_remove_artist else R.string.player_add_artist,
                     tint = tint, background = circle) {

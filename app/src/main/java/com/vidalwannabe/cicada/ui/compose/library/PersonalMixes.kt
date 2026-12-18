@@ -10,7 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import com.vidalwannabe.cicada.ui.compose.coverBlur
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -70,8 +70,10 @@ internal fun LibraryActions.PickCard(album: Store.Album, width: Dp, label: Int) 
                 Artwork(album.coverModel(), Modifier.matchParentSize().graphicsLayer {
                     scaleX = 1.25f
                     scaleY = 1.25f
-                }.blur(39.dp), colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.4f) }))
-                Box(Modifier.matchParentSize().background(Color.Black.copy(.39f)))
+                }.coverBlur(39.dp), colorFilter = remember {
+                    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.4f) })
+                })
+                Box(Modifier.matchParentSize().background(Color.Black.copy(.49f)))
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Caption(album.label(), lines = if (album.albumYear == null) 2 else 1)
                     Caption(album.artist ?: stringResource(R.string.unknown_artist), .91f)
@@ -93,7 +95,9 @@ private fun Caption(text: String, alpha: Float = 1f, lines: Int = 1) {
 
 @Composable
 internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
-    val artists = mix.tracks.mapNotNull { it.mediaMetadata.artist?.toString() }.distinct().take(6)
+    val artists = remember(mix.tracks) {
+        mix.tracks.asSequence().mapNotNull { it.mediaMetadata.artist?.toString() }.distinct().take(6).joinToString(", ")
+    }
     Box(Modifier.width(width).heightIn(min = width * 1.33f).clip(RoundedCornerShape(12.dp))
         .background(mix.base).musicTap(onClick = { playback.playFrom(mix.tracks, 0) })) {
         Canvas(Modifier.matchParentSize()) {
@@ -115,7 +119,7 @@ internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(.30f))
             .heightIn(min = width / 3).padding(10.dp), contentAlignment = Alignment.Center) {
-            Caption(artists.joinToString(", ").ifBlank { stringResource(R.string.unknown_artist) }, lines = 3)
+            Caption(artists.ifBlank { stringResource(R.string.unknown_artist) }, lines = 3)
         }
     }
 }

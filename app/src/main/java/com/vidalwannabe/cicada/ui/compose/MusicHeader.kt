@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -47,12 +48,19 @@ internal fun MusicHeader(
         }
     }
     val collapse = state?.collapsedFraction?.coerceIn(0f, 1f) ?: 1f
-    val largeAlpha = (1f - collapse * 1.7f).coerceIn(0f, 1f)
-    val smallAlpha = ((collapse - .53f) * 2.13f).coerceIn(0f, 1f)
+    val smallAlpha = ((collapse - .36f) / .54f).coerceIn(0f, 1f)
+    val largeAlpha = 1f - smallAlpha
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth().background(background).windowInsetsPadding(
         WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
-        Box(Modifier.fillMaxWidth().height(base + extra * (1f - collapse)).clipToBounds()) {
+        val separator = colorResource(R.color.music_separator)
+        Box(Modifier.fillMaxWidth().height(base + extra * (1f - collapse)).clipToBounds().drawBehind {
+            if (state != null && smallAlpha > 0f) {
+                val y = size.height - .5f
+                drawLine(separator, androidx.compose.ui.geometry.Offset(0f, y),
+                    androidx.compose.ui.geometry.Offset(size.width, y), alpha = smallAlpha)
+            }
+        }) {
             if (behavior != null && largeAlpha > 0f) {
                 BoxWithConstraints(Modifier.align(Alignment.BottomStart)
                     .padding(start = PageMargin, end = if (back == null) 68.dp else PageMargin, bottom = 5.dp)
@@ -62,7 +70,7 @@ internal fun MusicHeader(
                         title.length >= 13 && maxWidth < 300.dp -> 29.sp
                         else -> 34.sp
                     }
-                    Text(title, Modifier.semantics { heading() }, style = musicTypography.headlineLarge,
+                    Text(title, Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurface, style = musicTypography.headlineLarge,
                         fontSize = font, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -73,7 +81,7 @@ internal fun MusicHeader(
                         if (largeAlpha > 0f) Modifier.clearAndSetSemantics {} else Modifier.semantics { heading() }
                     ), Alignment.Center) {
                     Crossfade(title, animationSpec = tween(175), label = "Navigation title") {
-                        Text(it, style = musicTypography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, color = MaterialTheme.colorScheme.onSurface, style = musicTypography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -89,9 +97,6 @@ internal fun MusicHeader(
             Row(Modifier.align(if (back == null) Alignment.BottomEnd else Alignment.TopEnd)
                 .padding(end = PageMargin - 6.dp, bottom = if (back == null) 3.dp * (1f - collapse) else 0.dp)
                 .height(base), verticalAlignment = Alignment.CenterVertically, content = actions)
-        }
-        if (state != null && collapse > .95f) {
-            HorizontalDivider(thickness = .5.dp, color = colorResource(R.color.music_separator))
         }
     }
 }

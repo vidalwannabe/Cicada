@@ -87,7 +87,11 @@ internal fun MusicIconButton(
 ) {
     Box(modifier.size(44.dp).musicTap(scale = .87f, onClick = onClick), Alignment.Center) {
         Box(Modifier.size(diameter).background(background, CircleShape), Alignment.Center) {
-            Icon(painterResource(icon), stringResource(label), Modifier.size(glyph), tint)
+            if (icon == R.drawable.ic_star || icon == R.drawable.ic_star_filled) {
+                androidx.compose.animation.Crossfade(icon, animationSpec = tween(145), label = "Favorite") { image ->
+                    Icon(painterResource(image), stringResource(label), Modifier.size(glyph), tint)
+                }
+            } else Icon(painterResource(icon), stringResource(label), Modifier.size(glyph), tint)
         }
     }
 }

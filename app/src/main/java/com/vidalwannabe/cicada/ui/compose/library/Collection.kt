@@ -11,6 +11,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,19 +78,24 @@ internal fun LibraryActions.Collection(active: Boolean, general: @Composable Row
                         AnimatedVisibility(editing || shown) {
                             Column {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 46.dp)
-                                    .musicTap(scale = .985f) {
+                                    .semantics { if (editing) selected = shown }
+                                    .musicTap(enabled = !editing || !shown || visible.size > 1, scale = .985f) {
                                         if (!editing) open(Route(page))
                                         else {
                                             val next = if (shown) visible - page.name else visible + page.name
                                             if (next.isNotEmpty()) prefs.edit { putStringSet(LIBRARY_LINKS, next) }
                                         }
                                     }, verticalAlignment = Alignment.CenterVertically) {
-                                    if (editing) SelectionMark(shown, Modifier.padding(end = 12.dp))
+                                    AnimatedVisibility(editing,
+                                        enter = expandHorizontally(tween(205, easing = MusicEase), Alignment.Start),
+                                        exit = shrinkHorizontally(tween(175, easing = MusicEase), Alignment.Start)) {
+                                        SelectionMark(shown, Modifier.padding(end = 12.dp))
+                                    }
                                     Icon(painterResource(icon), null, Modifier.size(27.dp), MaterialTheme.colorScheme.primary)
                                     Text(stringResource(requireNotNull(page.categoryTitle)),
                                         Modifier.weight(1f).padding(start = 10.dp), style = musicTypography.bodyLarge,
                                         fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (!editing) Disclosure()
+                                    AnimatedVisibility(!editing) { Disclosure() }
                                 }
                                 DividerLine(Modifier.padding(start = if (editing) 72.dp else 37.dp))
                             }

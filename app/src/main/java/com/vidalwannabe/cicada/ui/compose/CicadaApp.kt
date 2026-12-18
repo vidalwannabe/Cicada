@@ -3,6 +3,9 @@ package com.vidalwannabe.cicada.ui.compose
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -179,12 +182,21 @@ private fun BottomNavigation(tab: Int, select: (Int) -> Unit) {
                 val color by animateColorAsState(if (active) MaterialTheme.colorScheme.primary
                     else colorResource(R.color.contrast_colorOnSurfaceFainted), tween(155), label = "Tab tint")
                 val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val pressed by source.collectIsPressedAsState()
+                val scale by animateFloatAsState(when {
+                    pressed -> .86f
+                    active -> 1.055f
+                    else -> 1f
+                }, spring(.68f, 550f), label = "Tab press")
                 Column(
                     Modifier.weight(1f).fillMaxHeight().selectable(active, interactionSource = source,
                         indication = null, role = Role.Tab, onClick = { select(index) }),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(painterResource(icon), null, Modifier.size(30.dp), tint = color)
+                    Icon(painterResource(icon), null, Modifier.size(30.dp).graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }, tint = color)
                     Text(stringResource(title), color = color, style = musicTypography.labelSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

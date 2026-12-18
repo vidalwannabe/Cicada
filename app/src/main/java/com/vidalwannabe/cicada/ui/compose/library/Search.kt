@@ -19,7 +19,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.*
-import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -83,8 +84,10 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
         }
     }
     val result by produceState<Results?>(null, query, artists, albums, songs) {
-        value = null
-        if (query.isBlank()) return@produceState
+        if (query.isBlank()) {
+            value = null
+            return@produceState
+        }
         value = withContext(Dispatchers.Default) {
             Results(
                 query,
@@ -136,7 +139,7 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
                 }
             }
         }
-        if (!searching) {
+        if (!searching || (query.isBlank() && history.isEmpty())) {
             BrowseCategories()
             return@LibraryPage
         }
@@ -147,8 +150,8 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
                 labels.forEachIndexed { index, label ->
                     val fill by animateColorAsState(if (index == filter) MaterialTheme.colorScheme.background
                         else Color.Transparent, label = "Search scope")
-                    Box(Modifier.weight(1f).heightIn(min = 30.dp).background(fill, RoundedCornerShape(7.dp))
-                        .musicTap { filter = index }, Alignment.Center) {
+                    Box(Modifier.weight(1f).heightIn(min = 36.dp).background(fill, RoundedCornerShape(7.dp))
+                        .semantics { selected = index == filter }.musicTap { filter = index }, Alignment.Center) {
                         Text(stringResource(label), style = musicTypography.labelMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

@@ -111,9 +111,8 @@ internal fun LibraryActions.DetailPage(route: Route, back: () -> Unit) {
         Page.DETAILS -> {
             val tracks = library.mediaItemList.observeValue()
             val track = remember(tracks, route.id) { tracks?.firstOrNull { it.mediaId == route.id } }
-            LibraryPage(stringResource(R.string.details), back, compact = true) {
-                if (track != null) TrackDetails(track)
-            }
+            if (track == null) MissingItem(back)
+            else LibraryPage(stringResource(R.string.details), back, compact = true) { TrackDetails(track) }
         }
         Page.PLAYLISTS, Page.ARTISTS, Page.ALBUMS, Page.SONGS, Page.GENRES,
         Page.YEARS, Page.FILESYSTEM, Page.FOLDERS -> CategoryPage(route.page, back)
@@ -399,9 +398,9 @@ private fun TrackDetails(track: MediaItem) {
             .padding(horizontal = PageMargin).padding(bottom = LocalPlayerInset.current + 16.dp)) {
             Artwork(track.cover(), Modifier.align(Alignment.CenterHorizontally).padding(vertical = 14.dp)
                 .size(162.dp).shadow(9.dp, RoundedCornerShape(10.dp)), stringResource(R.string.album_cover))
-            Text(meta.title?.toString().orEmpty(), Modifier.fillMaxWidth(), style = musicTypography.titleLarge,
+            Text(meta.title.tag() ?: stringResource(R.string.unknown_title), Modifier.fillMaxWidth(), style = musicTypography.titleLarge,
                 textAlign = TextAlign.Center)
-            Text(meta.artist?.toString().orEmpty(), Modifier.fillMaxWidth().padding(bottom = 18.dp),
+            Text(meta.artist.tag() ?: stringResource(R.string.unknown_artist), Modifier.fillMaxWidth().padding(bottom = 18.dp),
                 style = musicTypography.bodyLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
             (embedded ?: info?.description)?.let { EditorialText(it, embedded == null, Modifier.padding(bottom = 12.dp)) }
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))

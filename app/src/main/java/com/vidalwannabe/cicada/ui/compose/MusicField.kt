@@ -10,7 +10,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -31,9 +35,14 @@ internal fun MusicField(
     search: Boolean = false, onFocus: (Boolean) -> Unit = {}, onSubmit: () -> Unit = {}
 ) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    BasicTextField(value, onValueChange, modifier.fillMaxWidth().heightIn(min = if (search) 36.dp else 43.dp)
-        .background(colorResource(R.color.music_search), RoundedCornerShape(10.dp))
-        .semantics { contentDescription = hint }.onFocusChanged { onFocus(it.isFocused) },
+    var focused by remember { mutableStateOf(false) }
+    val accent = MaterialTheme.colorScheme.primary
+    val stroke by animateColorAsState(if (focused) accent.copy(.38f) else Color.Transparent,
+        tween(160), label = "Field focus")
+    val shape = RoundedCornerShape(10.dp)
+    BasicTextField(value, onValueChange, modifier.fillMaxWidth().heightIn(min = if (search) 40.dp else 44.dp)
+        .background(colorResource(R.color.music_search), shape).border(1.dp, stroke, shape)
+        .semantics { contentDescription = hint }.onFocusChanged { focused = it.isFocused; onFocus(focused) },
         textStyle = musicTypography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         singleLine = true, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(imeAction = if (search) ImeAction.Search else ImeAction.Done),
@@ -50,7 +59,7 @@ internal fun MusicField(
             }
             AnimatedVisibility(value.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                 Icon(painterResource(R.drawable.ic_clear), stringResource(R.string.search_clear),
-                    Modifier.size(32.dp).musicTap { onValueChange("") }.padding(6.dp), secondary)
+                    Modifier.size(38.dp).musicTap { onValueChange("") }.padding(9.dp), secondary)
             }
         }
     }

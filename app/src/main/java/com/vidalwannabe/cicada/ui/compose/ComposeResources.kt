@@ -12,6 +12,11 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.LiveData
@@ -69,3 +74,20 @@ internal fun Artwork(
         colorFilter = colorFilter
     )
 }
+
+/** For decorative copies of a cover with fixed matchParentSize constraints.
+ * Blur a quarter-size layer, then scale the filtered result back to its frame. */
+internal fun Modifier.coverBlur(radius: Dp) = layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val layer = measurable.measure(Constraints.fixed(
+        (width / 4).coerceAtLeast(1), (height / 4).coerceAtLeast(1)
+    ))
+    layout(width, height) {
+        layer.placeWithLayer(0, 0) {
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = width.toFloat() / layer.width
+            scaleY = height.toFloat() / layer.height
+        }
+    }
+}.blur(radius / 4)

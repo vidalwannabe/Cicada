@@ -212,10 +212,16 @@ internal fun LibraryPage(
     Column(behavior?.let { modifier.nestedScroll(it.nestedScrollConnection) } ?: modifier) {
         val selection = LocalSongSelection.current
         if (selection.active) SelectionHeader(selection) else {
-            androidx.compose.animation.AnimatedVisibility(!hideTitle) {
-                MusicHeader(title, back, behavior, actions = actions)
+            // Reserve the status bar once, including while the title is sliding out.
+            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+                androidx.compose.animation.AnimatedVisibility(!hideTitle,
+                    enter = androidx.compose.animation.expandVertically(
+                        androidx.compose.animation.core.tween(210, easing = MusicEase)),
+                    exit = androidx.compose.animation.shrinkVertically(
+                        androidx.compose.animation.core.tween(175, easing = MusicEase))) {
+                    MusicHeader(title, back, behavior, actions = actions)
+                }
             }
-            if (hideTitle) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.safeDrawing))
         }
         content()
     }

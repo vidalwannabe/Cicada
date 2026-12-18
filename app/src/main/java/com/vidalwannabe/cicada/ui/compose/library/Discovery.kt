@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
 import com.vidalwannabe.cicada.ui.compose.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,7 +47,7 @@ internal fun LibraryActions.NewMusic(feed: HomeFeed) {
             Modifier.padding(bottom = LocalPlayerInset.current), stringResource(R.string.discovery_no_new_music))
         return
     }
-    val recentTracks = remember(albums) { albums.mapNotNull { it.songList.firstOrNull() }.take(20) }
+    val recentTracks = remember(albums) { albums.asSequence().mapNotNull { it.songList.firstOrNull() }.take(20).toList() }
     LazyColumn(contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 20.dp)) {
         item {
             BoxWithConstraints(Modifier.padding(top = 6.dp).fillMaxWidth()) {
@@ -65,7 +64,7 @@ internal fun LibraryActions.NewMusic(feed: HomeFeed) {
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Box(Modifier.fillMaxWidth().aspectRatio(1.63f).clip(RoundedCornerShape(10.dp)), Alignment.Center) {
                                 val cover = album.coverModel()
-                                Artwork(cover, Modifier.matchParentSize().blur(30.dp))
+                                Artwork(cover, Modifier.matchParentSize().coverBlur(30.dp))
                                 Box(Modifier.matchParentSize().background(Color.Black.copy(.13f)))
                                 Artwork(cover, Modifier.fillMaxHeight(.83f).aspectRatio(1f)
                                     .graphicsLayer { shadowElevation = 12.dp.toPx(); shape = RoundedCornerShape(6.dp); clip = true })
@@ -162,7 +161,7 @@ private fun RadioHero(station: Station, onClick: () -> Unit) {
                     Offset(size.width * .08f, size.height * .96f), size.width * .82f), size.width * .82f,
                     Offset(size.width * .08f, size.height * .96f))
             }
-            station.art?.let { Artwork(it, Modifier.matchParentSize(),
+            station.art?.let { Artwork(it, Modifier.matchParentSize().graphicsLayer { alpha = .78f },
                 fallback = R.drawable.ic_default_cover_artist) }
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xdd11112e), Color.Transparent))))
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(

@@ -64,12 +64,12 @@ internal fun LibraryActions.BrowseCategories() {
                 ColorFilter.colorMatrix(color)
             }
             Box(Modifier.fillMaxWidth().aspectRatio(1.44f).musicTap { open(category.route) }
-                .clip(RoundedCornerShape(8.dp)).background(tint)) {
+                .clip(RoundedCornerShape(10.dp)).background(tint)) {
                 if (category.art != null) Artwork(category.art, Modifier.matchParentSize(), colorFilter = mono)
                 else Icon(painterResource(category.icon), null, Modifier.align(Alignment.CenterEnd).padding(10.dp)
                     .fillMaxHeight(.84f).aspectRatio(1f), Color.White.copy(.52f))
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.Transparent, Color.Black.copy(.48f)))))
+                    0f to Color.Transparent, .36f to Color.Transparent, 1f to Color.Black.copy(.66f))))
                 Text(category.label, Modifier.align(Alignment.BottomStart).padding(12.dp),
                     color = Color.White, style = musicTypography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
