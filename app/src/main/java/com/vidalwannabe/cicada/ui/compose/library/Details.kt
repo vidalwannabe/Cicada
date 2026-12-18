@@ -164,6 +164,14 @@ private fun LibraryActions.AlbumPage(album: Store.Album, list: LazyListState) {
     val tracks = remember(album) { orderAlbumTracks(album.songList) }
     val showDiscs = remember(tracks) { tracks.map { it.disc }.distinct().size > 1 }
     val credits = remember(album) { album.creditedArtists() }
+    val related = relatedMusic(tracks)
+    val (versions, more) = remember(album, library.index) {
+        val group = tracks.firstOrNull()?.mediaMetadata?.extras?.getString("ReleaseGroupMbid")
+        library.index.albumArtists[album.artist?.lowercase()]?.albumList.orEmpty()
+            .filter { it.id != album.id }.sortedByDescending { it.albumYear }
+            .partition { candidate -> candidate.title.equals(album.title, true) ||
+                group != null && candidate.songList.firstOrNull()?.mediaMetadata?.extras?.getString("ReleaseGroupMbid") == group }
+    }
     val description = embeddedNote(tracks, Note.ALBUM)
     val genre = remember(tracks) { tracks.firstNotNullOfOrNull { it.mediaMetadata.genre.tag() } }
     val label = remember(tracks) { tracks.firstNotNullOfOrNull { it.mediaMetadata.extras?.getString("Label").tag() } }
@@ -203,6 +211,12 @@ private fun LibraryActions.AlbumPage(album: Store.Album, list: LazyListState) {
         (description ?: info?.description)?.let { note ->
             item { AboutSection(album.label(), note, description == null) }
         }
+        homeSection(R.string.album_versions, versions.isNotEmpty()) { HomeAlbumShelf(versions) }
+        if (more.isNotEmpty() && !album.artist.isNullOrBlank()) item {
+            Section(stringResource(R.string.more_by_artist, album.artist.orEmpty()), 24.dp)
+            HomeAlbumShelf(more)
+        }
+        homeSection(R.string.home_suggestions, related.albums.isNotEmpty()) { HomeAlbumShelf(related.albums) }
     }
 }
 

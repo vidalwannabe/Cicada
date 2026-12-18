@@ -57,6 +57,16 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
         }
     }
 
+    val related = relatedMusic(songs)
+    val latest = remember(releases) {
+        releases.values.mapNotNull { it.firstOrNull() }.filter { it.albumYear != null }
+            .maxByOrNull { album -> album.songList.firstNotNullOfOrNull { it.mediaMetadata.extras?.getString("ReleaseDate") }
+                ?: album.albumYear.toString() }
+    }
+    val guestAlbums = remember(artist, library.index) {
+        val own = artist.albumList.mapTo(hashSetOf()) { it.id }
+        songs.asSequence().mapNotNull(library.index::album).filter { it.id !in own }.distinctBy { it.id }.take(16).toList()
+    }
     val bio = embeddedNote(songs, Note.ARTIST)
     val info = catalogInfo(artist.portrait().catalog)
     val list = rememberLazyListState()
@@ -100,6 +110,12 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                     }
                 }
             }
+            if (latest != null && artist.albumList.size > 1) item {
+                Section(stringResource(R.string.artist_latest), 21.dp)
+                Box(Modifier.padding(horizontal = PageMargin)) {
+                    GroupRow(latest, Layout.LIST) { open(latest.route()) }
+                }
+            }
             if (songs.isNotEmpty()) item {
                 Section(stringResource(R.string.home_top_songs), 21.dp)
                 TrackShelf(songs, artistPage = true)
@@ -110,6 +126,12 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                         Section(titles[type]?.let { stringResource(it) } ?: type.replaceFirstChar { it.titlecase() }, 24.dp)
                         HomeAlbumShelf(albums)
                     }
+                }
+            }
+            homeSection(R.string.artist_appears, guestAlbums.isNotEmpty()) { HomeAlbumShelf(guestAlbums) }
+            homeSection(R.string.artist_similar, related.artists.isNotEmpty()) {
+                CardShelf(10.dp, PageMargin, 3) { width ->
+                    items(related.artists.size) { HomeArtistCard(related.artists[it], width) }
                 }
             }
             if (info != null || bio != null) item {

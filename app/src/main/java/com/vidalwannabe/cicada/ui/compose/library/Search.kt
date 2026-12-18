@@ -2,29 +2,19 @@ package com.vidalwannabe.cicada.ui.compose.library
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.media3.common.MediaItem
 import kotlinx.coroutines.*
@@ -37,7 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import com.vidalwannabe.cicada.ui.fragments.RankedResults
 import com.vidalwannabe.cicada.ui.fragments.matchQuery
-import com.vidalwannabe.cicada.ui.fragments.rankMatches
+import com.vidalwannabe.cicada.ui.fragments.SearchCandidates
 import org.json.JSONArray
 
 private data class Results(
@@ -83,7 +73,10 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
             submit()
         }
     }
-    val result by produceState<Results?>(null, query, artists, albums, songs) {
+    val artistCandidates = remember(artists) { SearchCandidates(artists) }
+    val albumCandidates = remember(albums) { SearchCandidates(albums) }
+    val songCandidates = remember(songs) { SearchCandidates(songs) }
+    val result by produceState<Results?>(null, query, artistCandidates, albumCandidates, songCandidates) {
         if (query.isBlank()) {
             value = null
             return@produceState
@@ -91,15 +84,15 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
         value = withContext(Dispatchers.Default) {
             Results(
                 query,
-                artists.rankMatches {
+                artistCandidates.rank(query) {
                     ensureActive()
                     it.title.matchQuery(query)
                 },
-                albums.rankMatches {
+                albumCandidates.rank(query) {
                     ensureActive()
                     it.title.matchQuery(query) { it.artist?.contains(query, true) == true }
                 },
-                songs.rankMatches {
+                songCandidates.rank(query) {
                     ensureActive()
                     val meta = it.mediaMetadata
                     meta.title.matchQuery(query) {

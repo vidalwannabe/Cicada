@@ -28,6 +28,8 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
         }
         return
     }
+    val seed = feed.recentlyPlayed.firstOrNull()
+    val related = relatedMusic(listOfNotNull(seed), feed.recommendations)
     val picks = remember(feed) {
         topPicks(feed.remote?.recommendedAlbums) {
             (feed.unfinished.take(1) + feed.albumsYouLove.take(2) + feed.rediscover.take(2) +
@@ -78,6 +80,18 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             HomePortraitShelf { width ->
                 items(mixes) { mix -> MixCard(mix, width) }
             }
+        }
+        homeSection(R.string.radio_stations, feed.recommendations.discovery.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PersonalStations(feed)
+            }
+        }
+        if (related.albums.isNotEmpty() && seed?.mediaMetadata?.artist != null) item {
+            Section(stringResource(R.string.home_because, seed.mediaMetadata.artist.toString()), 24.dp)
+            HomeAlbumShelf(related.albums)
+        }
+        homeSection(R.string.home_find_mood, feed.recommendations.moods.isNotEmpty(), onAction = { open(Route(Page.MOODS)) }) {
+            MoodShelf(feed.recommendations)
         }
         homeSection(R.string.home_playlists, savedPlaylists.isNotEmpty()) {
             CardShelf(10.dp, PageMargin) { width ->

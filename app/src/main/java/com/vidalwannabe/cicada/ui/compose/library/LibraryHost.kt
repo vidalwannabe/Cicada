@@ -166,7 +166,9 @@ internal fun LibraryHost(
                         } else if (route.page.categoryTitle != null) {
                             actions.CategoryPage(route.page, back, backEnabled && path == stack)
                         } else {
-                            actions.DetailPage(route, back)
+                            CompositionLocalProvider(LocalRecommendations provides feed.recommendations) {
+                                actions.DetailPage(route, back)
+                            }
                         }
                     } else key(rootKey) {
                         val title = tabs[tab].first

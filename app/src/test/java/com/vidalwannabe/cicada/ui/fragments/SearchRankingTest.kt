@@ -28,4 +28,25 @@ class SearchRankingTest {
         assertEquals(listOf("Wolves", "Wolves Live", "Only Wolves"), matches.items)
         assertEquals(Match.NONE, songs.rankMatches { it.matchQuery("absent") }.best)
     }
+
+    @Test fun incrementalRankingStillUsesLibraryOrderWhenRanksAndQueriesChange() {
+        val tracks = listOf("Rain", "Nirvana", "Nine", "Nothing", "In Bloom", "NIRVANA")
+        val candidates = SearchCandidates(tracks)
+        for (query in listOf("N", "Ni", "nir", "NIRVANA", "nir", "bloom", "absent", "nothing")) {
+            fun score(title: String) = title.matchQuery(query) {
+                title in listOf("Rain", "Nine", "In Bloom") && "Nirvana".contains(query, true)
+            }
+            assertEquals(tracks.rankMatches(::score), candidates.rank(query, ::score))
+        }
+    }
+
+    @Test fun extendingASparseQueryOnlyVisitsItsPreviousMatches() {
+        val titles = List(10_000) { "Track $it" }
+        val candidates = SearchCandidates(titles)
+        candidates.rank("999") { it.matchQuery("999") }
+        var visited = 0
+        val matches = candidates.rank("9999") { visited++; it.matchQuery("9999") }
+        assertEquals(listOf("Track 9999"), matches.items)
+        assertEquals(19, visited)
+    }
 }

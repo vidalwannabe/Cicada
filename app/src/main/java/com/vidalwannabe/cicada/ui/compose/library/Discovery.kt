@@ -50,6 +50,11 @@ internal fun LibraryActions.NewMusic(feed: HomeFeed) {
             Modifier.padding(bottom = LocalPlayerInset.current), stringResource(R.string.discovery_no_new_music))
         return
     }
+    val favorites = starredArtists()
+    val followed = remember(albums, favorites) {
+        albums.filter { album -> album.creditedArtists().any { it.lowercase() in favorites } }
+    }
+    val gems = feed.recommendations.smart[com.vidalwannabe.cicada.core.recommendation.SmartRule.NEVER_PLAYED].orEmpty().take(16)
     val recentTracks = remember(albums) { albums.asSequence().mapNotNull { it.songList.firstOrNull() }.take(20).toList() }
     LazyColumn(contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 20.dp)) {
         item {
@@ -82,8 +87,13 @@ internal fun LibraryActions.NewMusic(feed: HomeFeed) {
                 }
             }
         }
-        homeSection(R.string.category_songs, recentTracks.isNotEmpty()) { TrackShelf(recentTracks) }
-        homeSection(R.string.new_releases, albums.size > 1) { HomeAlbumShelf(albums) }
+        homeSection(R.string.new_your_artists, followed.isNotEmpty()) { HomeAlbumShelf(followed) }
+        homeSection(R.string.new_songs_local, recentTracks.isNotEmpty()) { TrackShelf(recentTracks) }
+        homeSection(R.string.new_releases, feed.newReleases.isNotEmpty()) { HomeAlbumShelf(feed.newReleases) }
+        homeSection(R.string.hidden_gems, gems.isNotEmpty()) { TrackShelf(gems) }
+        homeSection(R.string.home_find_mood, feed.recommendations.moods.isNotEmpty(), onAction = { open(Route(Page.MOODS)) }) {
+            MoodShelf(feed.recommendations)
+        }
         homeSection(R.string.home_new_faces, feed.newFaces.isNotEmpty()) {
             CardShelf(12.dp, PageMargin, 3) { width -> items(feed.newFaces) { HomeArtistCard(it, width) } }
         }

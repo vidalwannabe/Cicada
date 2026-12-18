@@ -27,3 +27,24 @@ internal inline fun <T> List<T>.rankMatches(score: (T) -> Match): RankedResults<
     val best = buckets.entries.firstOrNull { it.value.isNotEmpty() }?.key ?: Match.NONE
     return RankedResults(buckets.values.flatten(), best)
 }
+
+/** Extending a query cannot add matches. Retain candidates in library order, since
+ * an exact title can become a related result when the next character is typed. */
+internal class SearchCandidates<T>(private val library: List<T>) {
+    private data class Window<T>(val query: String, val items: List<T>)
+    @Volatile private var previous = Window("", library)
+
+    fun rank(query: String, score: (T) -> Match): RankedResults<T> {
+        val last = previous
+        val candidates = if (query.contains(last.query, ignoreCase = true)) last.items else library
+        val ordered = ArrayList<T>()
+        val result = candidates.rankMatches { item ->
+            val match = score(item)
+            if (match != Match.NONE) ordered.add(item)
+            match
+        }
+        // A cancelled search must never publish a partially scanned list.
+        previous = Window(query, ordered)
+        return result
+    }
+}

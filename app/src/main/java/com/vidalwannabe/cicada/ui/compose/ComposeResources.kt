@@ -49,7 +49,7 @@ internal fun Artwork(
     model: Any?,
     modifier: Modifier = Modifier,
     description: String? = null,
-    @DrawableRes fallback: Int = R.drawable.ic_default_cover,
+    @DrawableRes fallback: Int? = R.drawable.ic_default_cover,
     colorFilter: ColorFilter? = null
 ) {
     val context = LocalContext.current
@@ -57,9 +57,9 @@ internal fun Artwork(
     val source = remember(model, online, context) {
         if (model is Cover) model.request(context, online).build() else model
     }
-    val placeholder = drawablePainter(fallback)
+    val placeholder = fallback?.let { drawablePainter(it) }
     if (source == null) {
-        androidx.compose.foundation.Image(placeholder, description, modifier,
+        if (placeholder != null) androidx.compose.foundation.Image(placeholder, description, modifier,
             contentScale = ContentScale.Crop, colorFilter = colorFilter)
         return
     }
@@ -75,13 +75,15 @@ internal fun Artwork(
     )
 }
 
-/** For decorative copies of a cover with fixed matchParentSize constraints.
- * Blur a quarter-size layer, then scale the filtered result back to its frame. */
-internal fun Modifier.coverBlur(radius: Dp) = layout { measurable, constraints ->
+internal const val BLUR_SAMPLE = 4
+
+/** Reduce both axes before applying a blur. Keep the original layout size and
+ * place the filtered layer at the precise scale, including odd-sized windows. */
+internal fun Modifier.blurBuffer() = layout { measurable, constraints ->
     val width = constraints.maxWidth
     val height = constraints.maxHeight
     val layer = measurable.measure(Constraints.fixed(
-        (width / 4).coerceAtLeast(1), (height / 4).coerceAtLeast(1)
+        (width / BLUR_SAMPLE).coerceAtLeast(1), (height / BLUR_SAMPLE).coerceAtLeast(1)
     ))
     layout(width, height) {
         layer.placeWithLayer(0, 0) {
@@ -90,4 +92,6 @@ internal fun Modifier.coverBlur(radius: Dp) = layout { measurable, constraints -
             scaleY = height.toFloat() / layer.height
         }
     }
-}.blur(radius / 4)
+}
+
+internal fun Modifier.coverBlur(radius: Dp) = blurBuffer().blur(radius / BLUR_SAMPLE)
