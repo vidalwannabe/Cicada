@@ -62,6 +62,7 @@ internal fun LibraryActions.GroupRow(
     layout: Layout,
     albumArtist: Boolean = false,
     shelf: Boolean = false,
+    showDivider: Boolean = true,
     onClick: () -> Unit = { open(item.route(albumArtist)) }
 ) {
     if (item is Store.Album && layout == Layout.GRID) {
@@ -91,7 +92,7 @@ internal fun LibraryActions.GroupRow(
                     else R.drawable.ic_default_cover_playlist
                 else -> R.drawable.ic_default_cover
             },
-            artist = item is Store.Artist, shelf = shelf,
+            artist = item is Store.Artist, shelf = shelf, showDivider = showDivider,
             moreMenu = {
                 when (item) {
                     is Store.Album -> AlbumMenu(item, expanded) { expanded = false }

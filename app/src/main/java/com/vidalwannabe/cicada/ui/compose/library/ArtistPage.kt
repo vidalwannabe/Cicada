@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,13 +73,22 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
     val list = rememberLazyListState()
     val parallax = android.animation.ValueAnimator.areAnimatorsEnabled()
     val header = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 46.dp
-    val limit = with(LocalDensity.current) { header.roundToPx() }
-    val collapsed by remember(limit) {
+    val titlePadding = 17.dp
+    val limit = with(LocalDensity.current) { (header + titlePadding).roundToPx() }
+    val fade = with(LocalDensity.current) { 24.dp.toPx() }
+    var titleHeight by remember { mutableIntStateOf(0) }
+    // Measure the whole row so a multi-line artist name also clears the toolbar.
+    val titleAlpha = remember(list, limit, fade) {
         derivedStateOf {
             val first = list.layoutInfo.visibleItemsInfo.firstOrNull()
-            first != null && (first.index > 0 || first.offset + first.size <= limit + 12)
+            when {
+                first == null -> 1f
+                first.index > 0 -> 0f
+                else -> ((first.offset + first.size - titleHeight - limit) / fade).coerceIn(0f, 1f)
+            }
         }
     }
+    val collapsed by remember(titleAlpha) { derivedStateOf { titleAlpha.value <= .25f } }
     val color by animateColorAsState(if (collapsed) MaterialTheme.colorScheme.background else Color.Transparent,
         label = "Artist toolbar")
     val tint by animateColorAsState(if (collapsed) MaterialTheme.colorScheme.primary else Color.White,
@@ -99,11 +109,13 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                             0f to Color.Black.copy(.42f), .31f to Color.Transparent, .59f to Color.Transparent,
                             1f to Color.Black.copy(.65f))))
                         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                            .padding(horizontal = PageMargin, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                            .padding(horizontal = PageMargin, vertical = titlePadding)
+                            .onSizeChanged { titleHeight = it.height }
+                            .graphicsLayer { alpha = titleAlpha.value }, verticalAlignment = Alignment.CenterVertically) {
                             Text(name, Modifier.weight(1f).padding(end = 8.dp), color = Color.White,
                                 style = musicTypography.headlineLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             Icon(painterResource(R.drawable.ic_play_circle), stringResource(R.string.player_play),
-                                Modifier.size(52.dp).musicTap(enabled = songs.isNotEmpty(), scale = .88f) {
+                                Modifier.size(52.dp).musicTap(enabled = !collapsed && songs.isNotEmpty(), scale = .88f) {
                                     playback.playAll(songs, shuffle = false)
                                 }, Color.White)
                         }
@@ -112,7 +124,7 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
             }
             if (latest != null && artist.albumList.size > 1) item {
                 ShelfHeading(stringResource(R.string.artist_latest))
-                GroupRow(latest, Layout.LIST) { open(latest.route()) }
+                GroupRow(latest, Layout.LIST, showDivider = false)
             }
             homeSection(R.string.home_top_songs, songs.isNotEmpty()) {
                 TrackShelf(songs, artistPage = true)
