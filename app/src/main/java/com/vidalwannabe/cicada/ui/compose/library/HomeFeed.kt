@@ -1,6 +1,13 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.LaunchedEffect
+import com.vidalwannabe.cicada.core.catalog.BRAINZ_METADATA
+import com.vidalwannabe.cicada.core.catalog.BrainzCatalog
+import com.vidalwannabe.cicada.core.recommendation.ListeningHistory
+import com.vidalwannabe.cicada.core.recommendation.Recommendations
+import com.vidalwannabe.cicada.logic.appPreferences
+import com.vidalwannabe.cicada.ui.compose.preferenceValue
 import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -29,6 +36,7 @@ import java.time.format.DateTimeParseException
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
+internal const val AUDIO_ANALYSIS = "audio_analysis"
 private const val SHELF_LIMIT = 24
 private const val HOUR_MS = 3_600_000L
 
@@ -55,6 +63,7 @@ internal data class HomeFeed(
     val favoriteIds: Set<String>,
     val remote: BrainzShelves?,
     val profileNotice: Int?,
+    val recommendations: Recommendations,
     val isReady: Boolean
 )
 
@@ -62,9 +71,32 @@ internal data class HomeFeed(
 internal fun LibraryData.homeFeed(): HomeFeed {
     val albums = library.albumItemList.observeValue().orEmpty()
     val artists = library.artistItemList.observeValue().orEmpty()
-    val tracks = library.mediaItemList.observeValue().orEmpty()
+    val snapshot = library.mediaItemList.observeValue()
+    val tracks = snapshot.orEmpty()
+    val preferences = remember(activity) { activity.appPreferences() }
+    val enrich by preferenceValue(preferences, BRAINZ_METADATA) { preferences.getBoolean(BRAINZ_METADATA, false) }
+    val analyze by preferenceValue(preferences, AUDIO_ANALYSIS) { preferences.getBoolean(AUDIO_ANALYSIS, false) }
+    val brainz = remember(activity) { BrainzCatalog.get(activity) }
+    val entries by brainz.entries.collectAsStateWithLifecycle()
+    val sessions = remember(activity) { ListeningHistory.get(activity) }
+    val revision by sessions.revision.collectAsStateWithLifecycle()
+    LaunchedEffect(snapshot, enrich) {
+        if (snapshot != null) activity.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            brainz.update(tracks, enrich)
+        }
+    }
+    LaunchedEffect(tracks, analyze) {
+        if (analyze && tracks.isNotEmpty()) activity.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                sessions.analyze(tracks) { library.analysisProgress.postValue(it) }
+            } finally {
+                library.analysisProgress.postValue(null)
+            }
+        }
+    }
     val favoriteTracks = favoriteTracks()
     val favoriteAlbums = favoriteAlbums()
+    val favoriteIds = remember(favoriteTracks) { favoriteTracks.mapTo(HashSet()) { it.mediaId } }
     val playCounts = observeHomePlayCounts()
     val suggestionSeed by produceState(suggestionHour(System.currentTimeMillis()), activity) {
         activity.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -86,8 +118,8 @@ internal fun LibraryData.homeFeed(): HomeFeed {
         onPauseOrDispose { }
     }
     val remote = if (profile.enabled) key(profile.user) {
-        val shelves by produceState(BrainzShelves(), profile.rows, tracks, albums, artists) {
-            value = withContext(Dispatchers.Default) { matchProfile(profile.rows, tracks, albums, artists) }
+        val shelves by produceState(BrainzShelves(), profile.rows, tracks, albums, artists, entries) {
+            value = withContext(Dispatchers.Default) { matchProfile(profile.rows, tracks, albums, artists, entries) }
         }
         shelves
     } else null
@@ -96,12 +128,16 @@ internal fun LibraryData.homeFeed(): HomeFeed {
     ) {
         val counts = playCounts ?: return@produceState
         value = withContext(Dispatchers.Default) {
-            rankListening(tracks, artists, favoriteTracks, favoriteAlbums, counts, suggestionSeed)
+            rankListening(tracks, artists, favoriteTracks, favoriteAlbums, counts, suggestionSeed, favoriteIds)
         }
     }
     val history by produceState<HomeHistory?>(null, tracks, albums, playCounts) {
         val counts = playCounts ?: return@produceState
         value = withContext(Dispatchers.Default) { rankHistory(tracks, albums, counts) }
+    }
+    val recommendations by produceState(Recommendations.Empty, snapshot, favoriteIds, remote?.picks, entries, revision, suggestionSeed) {
+        if (snapshot != null) value = Recommendations.build(activity.applicationContext, tracks,
+            favoriteIds, remote?.picks.orEmpty(), entries, library.index.tracks, playCounts)
     }
     val currentCatalog = catalog
     val currentListening = listening
@@ -123,15 +159,16 @@ internal fun LibraryData.homeFeed(): HomeFeed {
         heavyRotation = currentListening?.heavyRotation.orEmpty(),
         spotlight = currentListening?.spotlight.orEmpty(),
         favorites = currentListening?.favorites.orEmpty(),
-        suggestions = currentListening?.suggestions.orEmpty(),
+        suggestions = recommendations.suggestions.ifEmpty { currentListening?.suggestions.orEmpty() },
         recentlyPlayed = remember(currentHistory, remote) {
             mergedHistory(currentHistory?.recentlyPlayed.orEmpty(), remote?.recent.orEmpty()) { it.mediaId }
         },
         whereYouveBeen = currentHistory?.whereYouveBeen.orEmpty() + remote?.recentAlbums.orEmpty(),
         unfinished = currentHistory?.unfinished.orEmpty(),
         rediscover = currentHistory?.rediscover.orEmpty(),
-        favoriteIds = currentListening?.favoriteIds.orEmpty(),
-        isReady = currentCatalog != null && currentListening != null && currentHistory != null
+        favoriteIds = favoriteIds,
+        recommendations = recommendations,
+        isReady = snapshot != null && currentCatalog != null
     )
 }
 
@@ -161,8 +198,7 @@ private data class HomeListening(
     val heavyRotation: List<MediaItem>,
     val spotlight: List<Store.Artist>,
     val favorites: List<MediaItem>,
-    val suggestions: List<MediaItem>,
-    val favoriteIds: Set<String>
+    val suggestions: List<MediaItem>
 )
 
 private data class HomeHistory(
@@ -278,9 +314,9 @@ private fun rankListening(
     favoriteTracks: List<MediaItem>,
     favoriteAlbums: List<Store.Album>,
     playCounts: Map<String, *>,
-    suggestionSeed: Long
+    suggestionSeed: Long,
+    favoriteIds: Set<String>
 ): HomeListening {
-    val favoriteIds = favoriteTracks.mapTo(HashSet()) { it.mediaId }
     val favoriteAlbumTrackIds = favoriteAlbums.asSequence().flatMap { it.songList.asSequence() }
         .map { it.mediaId }.toHashSet()
     fun MediaItem.plays() = (playCounts[mediaId] as? Int ?: 0).coerceAtLeast(0)
@@ -303,8 +339,7 @@ private fun rankListening(
             .thenByDescending { it.first.songList.size }.thenBy { it.first.title.orEmpty().lowercase() })
             .take(SHELF_LIMIT).map { it.first },
         suggestions = shuffled.take(SHELF_LIMIT),
-        favorites = shuffledFavorites(favoriteTracks, LocalDate.now().toEpochDay()) { it.mediaId },
-        favoriteIds = favoriteIds
+        favorites = shuffledFavorites(favoriteTracks, LocalDate.now().toEpochDay()) { it.mediaId }
     )
 }
 

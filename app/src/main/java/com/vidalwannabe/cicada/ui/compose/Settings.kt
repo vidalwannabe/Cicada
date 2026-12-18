@@ -21,6 +21,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.vidalwannabe.cicada.ui.compose.library.Disclosure
+import com.vidalwannabe.cicada.ui.compose.library.AUDIO_ANALYSIS
+import com.vidalwannabe.cicada.core.catalog.BRAINZ_METADATA
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -310,7 +312,15 @@ private fun LazyListScope.behaviorSettings(activity: MainActivity, prefs: Shared
     category(R.string.settings_online)
     item { PreferenceSwitch(prefs, com.vidalwannabe.cicada.core.catalog.ONLINE_METADATA,
         R.string.catalog_metadata, R.string.catalog_explained, default = true) }
+    item { PreferenceSwitch(prefs, BRAINZ_METADATA, R.string.brainz_metadata, R.string.brainz_explained) }
     category(R.string.settings_category_misc)
+    item {
+        PreferenceSwitch(prefs, AUDIO_ANALYSIS, R.string.local_analysis, R.string.local_analysis_summary)
+        activity.libraryViewModel.analysisProgress.observeValue()?.let { percent ->
+            Text(stringResource(R.string.analysis_progress, percent), Modifier.padding(horizontal = PageMargin),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = musicTypography.bodySmall)
+        }
+    }
     item { PreferenceSwitch(prefs, "autoplay", R.string.settings_play_on_launch, R.string.settings_play_on_launch_summary) }
     item { LyricsFolder(activity, prefs) }
     item { PreferenceSwitch(prefs, "trim_lyrics", R.string.settings_trim_lyrics) }

@@ -2,18 +2,19 @@ package com.vidalwannabe.cicada.logic.utils
 
 import android.content.Context
 import android.net.Uri
-import android.net.TrafficStats
+import com.vidalwannabe.cicada.core.catalog.BrainzClient
+import com.vidalwannabe.cicada.core.catalog.BrainzClient.Missing
+import com.vidalwannabe.cicada.core.catalog.BrainzClient.Verification
+import com.vidalwannabe.cicada.core.catalog.mbid
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 internal data class BrainzTrack(val artist: String, val title: String, val album: String = "",
-    val listenedAtMillis: Long = 0L)
+    val listenedAtMillis: Long = 0L, val recordingId: String? = null, val artistId: String? = null,
+    val releaseId: String? = null)
 internal data class BrainzProfile(
     val user: String = "",
     val enabled: Boolean = false,
@@ -28,6 +29,23 @@ internal data class BrainzProfile(
 private fun JSONArray.objects() = (0 until length()).mapNotNull { optJSONObject(it) }
 private fun JSONObject.items(key: String) = optJSONArray(key)?.objects().orEmpty()
 private fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(key).trim()
+
+internal fun JSONObject.brainzTrack(listenedAtMillis: Long = 0L): BrainzTrack {
+    val mapping = optJSONObject("mbid_mapping")
+    val extra = optJSONObject("additional_info")
+    fun identifier(key: String) = mapping?.text(key).mbid() ?: extra?.text(key).mbid() ?: text(key).mbid()
+    val artists = mapping?.optJSONArray("artist_mbids") ?: extra?.optJSONArray("artist_mbids")
+        ?: optJSONArray("artist_mbids")
+    return BrainzTrack(text("artist_name"), text("track_name"), text("release_name"), listenedAtMillis,
+        identifier("recording_mbid"), artists?.optString(0).mbid() ?: identifier("artist_mbid"),
+        identifier("release_mbid"))
+}
+
+internal fun JSONObject.playlistRecordingId(): String? {
+    val ids = optJSONArray("identifier")
+    val id = ids?.optString(0) ?: text("identifier")
+    return id.trimEnd('/').substringAfterLast('/').mbid()
+}
 
 /** Read only. Public usernames are sufficient. No local tracks or play events are uploaded. */
 internal class ListenBrainz private constructor(context: Context) {
@@ -100,7 +118,10 @@ internal class ListenBrainz private constructor(context: Context) {
     private fun encode(rows: Map<String, List<BrainzTrack>>) = JSONObject().apply {
         rows.forEach { (key, tracks) ->
             put(key, JSONArray().apply {
-                tracks.forEach { put(JSONArray().put(it.artist).put(it.title).put(it.album).put(it.listenedAtMillis)) }
+                tracks.forEach {
+                    put(JSONArray().put(it.artist).put(it.title).put(it.album).put(it.listenedAtMillis)
+                        .put(it.recordingId).put(it.artistId).put(it.releaseId))
+                }
             })
         }
     }.toString()
@@ -111,36 +132,13 @@ internal class ListenBrainz private constructor(context: Context) {
             val items = json.getJSONArray(key)
             List(items.length()) { i ->
                 val row = items.getJSONArray(i)
-                BrainzTrack(row.getString(0), row.getString(1), row.getString(2), row.optLong(3, 0L))
+                BrainzTrack(row.getString(0), row.getString(1), row.getString(2), row.optLong(3, 0L),
+                    row.optString(4).mbid(), row.optString(5).mbid(), row.optString(6).mbid())
             }
         }
     }
 
-    private class Missing : IOException()
-    private class Verification : IOException()
-
-    private suspend fun get(path: String): JSONObject {
-        currentCoroutineContext().ensureActive()
-        val connection = URL("https://api.listenbrainz.org/1/$path").openConnection() as HttpURLConnection
-        val previousTag = TrafficStats.getThreadStatsTag()
-        TrafficStats.setThreadStatsTag(0x4C42)
-        try {
-            connection.connectTimeout = 8000
-            connection.readTimeout = 12000
-            connection.setRequestProperty("User-Agent", "Cicada/1.0 (Android music player)")
-            connection.setRequestProperty("Accept", "application/json")
-            when (connection.responseCode) {
-                204 -> return JSONObject()
-                404 -> throw Missing()
-                200 -> Unit
-                else -> throw IOException()
-            }
-            if (connection.contentType?.contains("text/html") == true) throw Verification()
-            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        } finally {
-            try { connection.disconnect() } finally { TrafficStats.setThreadStatsTag(previousTag) }
-        }
-    }
+    private suspend fun get(path: String) = JSONObject(BrainzClient.Listen.get(path))
 
     private suspend fun download(user: String, previous: Map<String, List<BrainzTrack>>):
         Pair<Map<String, List<BrainzTrack>>, Boolean> {
@@ -148,12 +146,10 @@ internal class ListenBrainz private constructor(context: Context) {
         val recent = get("user/$user/listens?count=100").getJSONObject("payload")
         rows["recent"] = recent.items("listens").mapNotNull { listen ->
             val track = listen.optJSONObject("track_metadata") ?: return@mapNotNull null
-            BrainzTrack(track.text("artist_name"), track.text("track_name"), track.text("release_name"),
-                listen.optLong("listened_at", 0L) * 1000L)
+            track.brainzTrack(listen.optLong("listened_at", 0L) * 1000L)
         }
         var partial = false
         suspend fun section(key: String, load: suspend () -> List<BrainzTrack>) {
-            delay(300)
             rows[key] = try {
                 load()
             } catch (e: CancellationException) {
@@ -168,24 +164,22 @@ internal class ListenBrainz private constructor(context: Context) {
         for (kind in listOf("recordings", "artists", "releases")) {
             section(kind) {
                 get("stats/user/$user/$kind?range=all_time&count=100").optJSONObject("payload")
-                    ?.items(kind).orEmpty().map {
-                        BrainzTrack(it.text("artist_name"), it.text("track_name"), it.text("release_name"))
-                    }
+                    ?.items(kind).orEmpty().map { it.brainzTrack() }
             }
         }
         section("recommendations") {
             val ids = get("cf/recommendation/user/$user/recording?count=200")
                 .optJSONObject("payload")?.items("mbids").orEmpty()
-                .mapNotNull { it.text("recording_mbid").takeIf { id -> uuid.matches(id) } }
+                .mapNotNull { it.text("recording_mbid").mbid() }
             ids.chunked(50).flatMap { batch ->
-                delay(300)
                 val metadata = get("metadata/recording/?recording_mbids=" + batch.joinToString(",") +
                     "&inc=recording+artist+release")
-                batch.mapNotNull { id -> metadata.optJSONObject(id)?.let {
-                    BrainzTrack(it.optJSONObject("artist")?.text("name").orEmpty(),
-                        it.optJSONObject("recording")?.text("name").orEmpty(),
-                        it.optJSONObject("release")?.text("name").orEmpty())
-                } }
+                batch.map { id ->
+                    val info = metadata.optJSONObject(id)
+                    BrainzTrack(info?.optJSONObject("artist")?.text("name").orEmpty(),
+                        info?.optJSONObject("recording")?.text("name").orEmpty(),
+                        info?.optJSONObject("release")?.text("name").orEmpty(), recordingId = id)
+                }
             }
         }
         section("playlists") {
@@ -198,10 +192,11 @@ internal class ListenBrainz private constructor(context: Context) {
                     ?.text("source_patch") ?: continue
                 if (type !in mixKeys || type in rows) continue
                 val id = playlist.text("identifier").trimEnd('/').substringAfterLast('/')
-                if (!uuid.matches(id)) continue
+                if (id.mbid() == null) continue
                 section(type) {
                     get("playlist/$id").getJSONObject("playlist").items("track").map {
-                        BrainzTrack(it.text("creator"), it.text("title"), it.text("album"))
+                        BrainzTrack(it.text("creator"), it.text("title"), it.text("album"),
+                            recordingId = it.playlistRecordingId())
                     }
                 }
             }
@@ -213,7 +208,6 @@ internal class ListenBrainz private constructor(context: Context) {
 
     companion object {
         val mixKeys = listOf("daily-jams", "weekly-jams", "weekly-exploration")
-        private val uuid = Regex("[0-9a-fA-F-]{36}")
         private var instance: ListenBrainz? = null
         @Synchronized fun get(context: Context) = instance ?: ListenBrainz(context.applicationContext)
             .also { instance = it }

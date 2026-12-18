@@ -38,6 +38,7 @@ import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils
  */
 class LibraryViewModel : ViewModel() {
     internal var index = LibraryIndex()
+    internal val analysisProgress = MutableLiveData<Int?>()
 
     private var refresh: kotlinx.coroutines.Job? = null
 

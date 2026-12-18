@@ -136,7 +136,7 @@ internal class CatalogRepository private constructor(private val app: Applicatio
         }
     }
 
-    private class Throttle(private val interval: Long) {
+    internal class Throttle(private val interval: Long) {
         private val lock = Mutex()
         private var next = 0L
         private var resume = 0L
@@ -150,6 +150,10 @@ internal class CatalogRepository private constructor(private val app: Applicatio
 
         suspend fun backOff(ms: Long) = lock.withLock {
             resume = maxOf(resume, SystemClock.elapsedRealtime() + ms)
+        }
+
+        suspend fun defer(ms: Long) = lock.withLock {
+            next = maxOf(next, SystemClock.elapsedRealtime() + ms)
         }
     }
 
