@@ -1,5 +1,5 @@
+<!-- SF Symbols: ellipsis. Source and license in assets/licenses/Symbols.txt -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FF000000"
-        android:pathData="M3,12a2,2 0,1 0,4 0a2,2 0,1 0,-4 0M10,12a2,2 0,1 0,4 0a2,2 0,1 0,-4 0M17,12a2,2 0,1 0,4 0a2,2 0,1 0,-4 0" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FF000000" android:pathData="M5.3056,13.4028C3.8472,13.4028 2.6667,14.5833 2.6667,16.0417C2.6667,17.5 3.8472,18.6667 5.3056,18.6667C6.7639,18.6667 7.9305,17.5 7.9305,16.0417C7.9305,14.5833 6.7639,13.4028 5.3056,13.4028ZM15.625,13.4028C14.1667,13.4028 12.9861,14.5833 12.9861,16.0417C12.9861,17.5 14.1667,18.6667 15.625,18.6667C17.0833,18.6667 18.25,17.5 18.25,16.0417C18.25,14.5833 17.0833,13.4028 15.625,13.4028ZM25.9444,13.4028C24.4861,13.4028 23.3055,14.5833 23.3055,16.0417C23.3055,17.5 24.4861,18.6667 25.9444,18.6667C27.4028,18.6667 28.5833,17.5 28.5833,16.0417C28.5833,14.5833 27.4028,13.4028 25.9444,13.4028Z" />
 </vector>

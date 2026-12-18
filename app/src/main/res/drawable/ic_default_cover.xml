@@ -1,16 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@android:id/background">
-        <shape
-            android:shape="rectangle"
-            android:tint="@color/contrast_colorBackgroundContainer">
-            <corners android:radius="0dp" />
-        </shape>
-    </item>
-    <item
-        android:bottom="12dp"
-        android:drawable="@drawable/album_art"
-        android:left="12dp"
-        android:right="12dp"
-        android:top="12dp" />
-</layer-list>
+<!-- SF Symbols: music.note. Source and license in assets/licenses/Symbols.txt -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="@color/music_placeholder" android:pathData="M0,0H32V32H0Z" />
+    <group android:pivotX="16" android:pivotY="16" android:scaleX=".54" android:scaleY=".54">
+        <path android:fillColor="@color/music_placeholder_note" android:pathData="M22.9944,2.323C22.915,2.323 22.8333,2.3309 22.75,2.3472L15.6111,3.9028C14.7222,4.0972 14.2361,4.5833 14.2361,5.3611L14.2639,20.8055C14.3333,21.4861 14.0139,21.9305 13.4028,22.0555L11.1944,22.5139C8.4167,23.0972 7.1111,24.5139 7.1111,26.6111C7.1111,28.7361 8.75,30.2222 11.0556,30.2222C13.0972,30.2222 16.1528,28.7222 16.1528,24.6805L16.1528,11.9722C16.1528,11.2361 16.2917,11.0833 16.9444,10.9444L23.2917,9.5555C23.7639,9.4583 24.0555,9.0972 24.0555,8.6389L24.0555,3.4167C24.0555,2.7671 23.5905,2.323 22.9944,2.323Z" />
+    </group>
+</vector>

@@ -57,8 +57,6 @@
     <string name="settings_default_progress_bar">Bara de progres normală</string>
     <string name="settings_default_progress_bar_summary">Activați still material pentru bara de progres</string>
     <string name="compact_list">Listă (compactă)</string>
-    <string name="opensource_info">Open-sourced under GPL-3.0
-\nCopyright © 2024 Akane Foundation</string>
     <string name="settings_content_based_color">Conținut bazat pe culoare</string>
     <string name="playlist_favourite">Favorite</string>
     <string name="now_playing">Acum asculți</string>
@@ -104,7 +102,7 @@
     <string name="yes">Da</string>
     <string name="no">Nu</string>
     <string name="home_menu_about">Despre</string>
-    <string name="settings_about_gramophone">Despre aplicație</string>
+    <string name="settings_about_cicada">Despre aplicație</string>
     <string name="sort_by_album">Album</string>
     <string name="dialog_album">Album</string>
     <string name="album_artist">Album artist</string>

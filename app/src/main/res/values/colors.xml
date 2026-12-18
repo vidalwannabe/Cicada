@@ -3,15 +3,15 @@
     <color name="contrast_colorOnSurface">#000000</color>
     <color name="contrast_colorBackground">#FFFFFF</color>
     <color name="contrast_colorBackgroundAlpha">#26FFFFFF</color>
-    <color name="contrast_colorBackgroundElevated">#F5F5F5</color>
+    <color name="contrast_colorBackgroundElevated">#F2F2F7</color>
     <color name="contrast_colorBackgroundBottomNav">#FFFFFF</color>
-    <color name="contrast_colorBackgroundContainer">#E6E6E6</color>
-    <color name="contrast_colorOnSurfaceFainted">#80000000</color>
-    <color name="contrast_colorOnSurfaceSecondary">#B3000000</color>
+    <color name="contrast_colorBackgroundContainer">#E5E5EA</color>
+    <color name="contrast_colorOnSurfaceFainted">#FF85858A</color>
+    <color name="contrast_colorOnSurfaceSecondary">#A33C3C43</color>
     <color name="contrast_colorOutline">#0D000000</color>
     <color name="contrast_blendOverlayColor">#40000000</color>
 
-    <color name="contrast_listBackground">#EFEFF4</color>
+    <color name="contrast_listBackground">#F2F2F7</color>
     <color name="contrast_cardBackground">@color/contrast_colorBackground</color>
     <color name="contrast_colorBackgroundFixed">#FFFFFF</color>
     <color name="contrast_themeColorFixed">#FA233B</color>
@@ -29,6 +29,15 @@
 
     <color name="contrast_tertiaryOverlayShadeColor">#1AFFFFFF</color>
     <color name="contrast_tertiaryOverlayColor">#0DFFFFFF</color>
+
+    <color name="music_separator">#493C3C43</color>
+    <color name="music_control">#FFEFEFF1</color>
+    <color name="music_search">#FFEEEEF0</color>
+    <color name="music_menu">#FAF4F4F6</color>
+    <color name="music_glass">#BFFFFFFF</color>
+    <color name="music_tabs">#ACFAFAFA</color>
+    <color name="music_placeholder">#EEEEF0</color>
+    <color name="music_placeholder_note">#C7C7CC</color>
 
     <!-- Fallback -->
     <color name="md_theme_primary">#000000</color>

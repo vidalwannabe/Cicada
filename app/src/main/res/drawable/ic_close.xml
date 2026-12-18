@@ -1,10 +1,5 @@
+<!-- SF Symbols: xmark. Source and license in assets/licenses/Symbols.txt -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:tint="?attr/colorOnSurface"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M256,760L200,704L424,480L200,256L256,200L480,424L704,200L760,256L536,480L760,704L704,760L480,536L256,760Z" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FF000000" android:pathData="M5.206,4.785C4.8665,4.785 4.5276,4.9138 4.2794,5.1766C3.7794,5.6913 3.7794,6.5295 4.2794,7.0295L13.6912,16.4413L4.2794,25.8677C3.7794,26.3677 3.7647,27.2207 4.2794,27.7207C4.5367,27.9707 4.8787,28.0957 5.2188,28.0957C5.5588,28.0957 5.8971,27.9707 6.1471,27.7207L15.5588,18.3089L24.9706,27.7207C25.2224,27.9725 25.5675,28.1012 25.9118,28.1012C26.2512,28.1012 26.59,27.9762 26.8382,27.7207C27.3382,27.206 27.3382,26.3677 26.8382,25.8677L17.4265,16.4413L26.8382,7.0295C27.3382,6.5295 27.3529,5.6766 26.8382,5.1766C26.5808,4.9193 26.2389,4.7906 25.8989,4.7906C25.5588,4.7906 25.2206,4.9193 24.9706,5.1766L15.5588,14.5883L6.1471,5.1766C5.8953,4.9174 5.5504,4.785 5.206,4.785Z" />
 </vector>

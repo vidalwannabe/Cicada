@@ -115,7 +115,7 @@
     <string name="settings_trim_lyrics">برداشتن فاصلۀ اطراف متن ترانه‌ها</string>
     <string name="home_menu_about">درباره</string>
     <string name="settings_about_app">درباره</string>
-    <string name="settings_about_gramophone">دربارۀ کاره</string>
+    <string name="settings_about_cicada">دربارۀ کاره</string>
     <string name="sort_by_add_date">افزودن تاریخ</string>
     <string name="sort_by_album">آلبوم</string>
     <string name="dialog_album">آلبوم</string>
@@ -144,8 +144,6 @@
     <string name="settings_player_ui_summary">رابط کاربری پخش کننده، متن ترانه‌ها</string>
     <string name="dialog_genre">سبک</string>
     <string name="compact_list">فهرست (جمع و جور)</string>
-    <string name="opensource_info">متن-باز شده با قوانین GPL-3.0
-\nگواهی پخش © 2024 Akane Foundation</string>
     <string name="settings_player_options_summary">کیفیت خروجی، رفتار پخش کننده</string>
     <string name="category_playlists">فهرست پخش</string>
     <string name="settings_play_on_launch_summary">پخش موسیقی در راه‌اندازی</string>

@@ -1,0 +1,66 @@
+SF Symbols 7.2 — Apple
+Source: https://github.com/kingconan/android-sf-symbols-svg
+Revision: 756467172b231b083920a75e3ad54b877703d50d
+The SVGs are exported from Apple SF Symbols. The repository refers to Apple's SF Symbols license agreement at https://developer.apple.com/sf-symbols/.
+The converter's MIT license does not apply to the symbols.
+The display paths were converted to Android vector drawables with masks flattened.
+tab_home = house.fill
+tab_browse = square.grid.2x2.fill
+tab_radio = dot.radiowaves.left.and.right
+tab_library = square.stack.fill + music.note
+tab_search = magnifyingglass
+ic_album = opticaldisc
+ic_apple_next = forward.fill
+ic_apple_previous = backward.fill
+ic_apple_pause = pause.fill
+ic_apple_play = play.fill
+ic_apple_sort = line.3.horizontal.decrease
+ic_back_chevron = chevron.backward
+ic_disclosure = chevron.forward
+ic_calendar = calendar
+ic_check_mark = checkmark
+ic_close = xmark
+ic_collections_bookmark = externaldrive
+ic_edit = pencil
+ic_ellipsis = ellipsis
+ic_equalizer = waveform
+ic_folder = folder
+ic_genres = music.quarternote.3
+ic_groups = person.2
+ic_headphones = headphones
+ic_info = info.circle
+ic_layout_type = square.grid.2x2
+ic_library_link_icon_album = square.stack
+ic_library_link_icon_artists = music.microphone
+ic_library_link_icon_playlists = music.note.list
+ic_library_link_icon_songs = music.note
+ic_manufacturing = slider.horizontal.3
+ic_nowplaying_lyrics = quote.bubble
+ic_nowplaying_lyricson = quote.bubble.fill
+ic_nowplaying_queue = list.bullet
+ic_nowplaying_queueon = list.bullet.rectangle.fill
+ic_palette = circle.lefthalf.filled
+ic_playlist_play = text.line.first.and.arrowtriangle.forward
+ic_refresh = arrow.clockwise
+ic_remove = minus.circle.fill
+ic_repeat = repeat
+ic_repeat_one = repeat.1
+ic_settings = gearshape
+ic_shuffle = shuffle
+ic_speaker_24dp = speaker.fill
+ic_speaker_wave_3_24dp = speaker.wave.3.fill
+ic_star = star
+ic_star_filled = star.fill
+ic_timer_24dp = timer
+ic_warning = exclamationmark.triangle.fill
+ic_reorder = line.3.horizontal
+ic_profile = person.crop.circle
+ic_audio_output = airplay.audio
+ic_person = person.fill
+ic_clear = xmark.circle.fill
+ic_sparkles = sparkles
+ic_play_circle = play.circle.fill
+ic_radio = antenna.radiowaves.left.and.right
+ic_repeat_off = repeat.circle
+ic_shuffle_off = shuffle.circle
+ic_music_placeholder = music.note

@@ -73,8 +73,6 @@
     <string name="equalizer_not_found">均衡器未找到！</string>
     <string name="compact_list">列表（紧凑）</string>
     <string name="check_for_updates">查看我们的频道来获取更新！</string>
-    <string name="opensource_info">基于 GPL-3.0 协议开源
-\n版权所有 © 2024 Akane Foundation</string>
     <string name="settings_default_progress_bar">启用默认进度条</string>
     <string name="home_menu_about">关于</string>
     <string name="settings_default_progress_bar_summary">使用 Material Design 样式的进度条</string>
@@ -96,7 +94,7 @@
     <string name="settings_player_ui_summary">播放器界面、歌词</string>
     <string name="settings_appearance_summary">应用外观、主题</string>
     <string name="settings_about_app">关于</string>
-    <string name="settings_about_gramophone">关于应用</string>
+    <string name="settings_about_cicada">关于应用</string>
     <string name="settings_behavior_summary">过滤器、启动行为</string>
     <string name="settings_category_links">链接</string>
     <string name="settings_library">媒体库</string>
@@ -181,8 +179,6 @@
     <string name="recommendations">专属推荐</string>
     <string name="new_songs">每日新曲</string>
     <string name="recently_played">最近播放</string>
-    <string name="main_developers">主要开发者</string>
-    <string name="side_developers">其他开发者</string>
     <string name="acknowledgements">致谢名单</string>
     <string name="app_libraries">代码库</string>
     <string name="blur_lyrics">模糊歌词</string>

@@ -14,11 +14,11 @@ if [ ! -f keystore.properties ]; then
   exit 1
 fi
 prop() { grep -m1 "^$1=" keystore.properties | cut -d= -f2-; }
-# O app/build.gradle.kts lê a chave das propriedades AKANE_RELEASE_*; ORG_GRADLE_PROJECT_ as entrega ao Gradle
-export ORG_GRADLE_PROJECT_AKANE_RELEASE_STORE_FILE="$(prop storeFile)"
-export ORG_GRADLE_PROJECT_AKANE_RELEASE_STORE_PASSWORD="$(prop storePassword)"
-export ORG_GRADLE_PROJECT_AKANE_RELEASE_KEY_ALIAS="$(prop keyAlias)"
-export ORG_GRADLE_PROJECT_AKANE_RELEASE_KEY_PASSWORD="$(prop keyPassword)"
+# O app/build.gradle.kts lê a chave das propriedades CICADA_RELEASE_*; ORG_GRADLE_PROJECT_ as entrega ao Gradle
+export ORG_GRADLE_PROJECT_CICADA_RELEASE_STORE_FILE="$(prop storeFile)"
+export ORG_GRADLE_PROJECT_CICADA_RELEASE_STORE_PASSWORD="$(prop storePassword)"
+export ORG_GRADLE_PROJECT_CICADA_RELEASE_KEY_ALIAS="$(prop keyAlias)"
+export ORG_GRADLE_PROJECT_CICADA_RELEASE_KEY_PASSWORD="$(prop keyPassword)"
 
 VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
 NAME="cicada_${VER}.apk"
@@ -27,10 +27,23 @@ NAME="cicada_${VER}.apk"
 APK="app/build/outputs/apk/release/$NAME"
 mv "app/build/outputs/apk/release/Cicada-${VER}-universal-release.apk" "$APK"
 
-D=$(ls -d /run/user/1000/gvfs/sftp:host=*/storage/emulated/0 2>/dev/null | head -1)
-if [ -n "$D" ]; then
-  cp "$APK" "$D/Documents/$NAME.part" && mv "$D/Documents/$NAME.part" "$D/Documents/$NAME"
-  echo "APK copiado para Documents/$NAME no celular"
-else
-  echo "Celular não montado. APK em $(pwd)/$APK"
+echo "APK gerado em $PWD/$APK"
+
+ADB="$ANDROID_HOME/platform-tools/adb"
+if [[ ! -x "$ADB" ]]; then
+  ADB=$(command -v adb) || { echo "ADB não encontrado. Instalação ignorada."; exit 0; }
 fi
+
+devices=$("$ADB" devices)
+mapfile -t phones < <(awk -v serial="${ANDROID_SERIAL:-}" '
+  $2 == "device" && $1 !~ /^emulator-/ && (!length(serial) || $1 == serial) { print $1 }
+' <<< "$devices")
+
+case ${#phones[@]} in
+  0) echo "Nenhum celular disponível e autorizado via ADB. Instalação ignorada." ;;
+  1)
+    echo "Instalando Cicada em ${phones[0]}..."
+    "$ADB" -s "${phones[0]}" install -r "$APK"
+    ;;
+  *) echo "Mais de um celular conectado. Defina ANDROID_SERIAL para escolher onde instalar." ;;
+esac

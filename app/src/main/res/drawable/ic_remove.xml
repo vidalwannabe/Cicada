@@ -1,12 +1,5 @@
+<!-- SF Symbols: minus.circle.fill. Source and license in assets/licenses/Symbols.txt -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <group>
-        <clip-path android:pathData="M2.332,10.928h19.688v2.121h-19.688z" />
-        <path
-            android:fillColor="#000000"
-            android:pathData="M3.375,13.049L20.625,13.049c0.563,0 1.043,-0.48 1.043,-1.055 0,-0.574 -0.48,-1.043 -1.043,-1.043L3.375,10.951c-0.562,0 -1.043,0.469 -1.043,1.043 0,0.574 0.48,1.055 1.043,1.055z" />
-    </group>
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FF000000" android:pathData="M21.2763,14.9211C22.0658,14.9211 22.5526,15.3421 22.5526,16.079C22.5526,16.8026 22.0394,17.2105 21.2763,17.2105L10.6447,17.2105C9.8684,17.2105 9.3421,16.8026 9.3421,16.079C9.3421,15.3421 9.8421,14.9211 10.6447,14.9211ZM15.9474,2.6316C8.5526,2.6316 2.5263,8.6448 2.5263,16.0526C2.5263,23.4474 8.5526,29.4737 15.9474,29.4737C23.3552,29.4737 29.3684,23.4474 29.3684,16.0526C29.3684,8.6448 23.3552,2.6316 15.9474,2.6316Z" />
 </vector>

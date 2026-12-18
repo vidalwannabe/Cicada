@@ -25,7 +25,7 @@
     <string name="disc">القُرص</string>
     <string name="settings_behavior_summary">الفلاتر وسلوكات التَّشغيل</string>
     <string name="settings_app_theme">سِمَة البرنامج</string>
-    <string name="settings_about_gramophone">حول التطبيق</string>
+    <string name="settings_about_cicada">حول التطبيق</string>
     <string name="compact_list">قائمة (مضغوطة)</string>
     <string name="dialog_album_artist">فنّان الألبوم</string>
     <string name="settings_customization_summary">إدارة إعدادات التَّخصيص</string>
@@ -78,8 +78,6 @@
     <string name="dialog_mime">نوع المايم</string>
     <string name="dialog_year">السَّنة</string>
     <string name="dialog_artist">الفنّان</string>
-    <string name="opensource_info">مفتوح المصدر تحت رخصة GPL-3.0
-\nحقوق الملكيّة محفوظة © ٢٠٢٤ أكاني فاونديشين</string>
     <string name="playlist_favourite">المفضلة</string>
     <string name="settings_player_options">الأوديو</string>
     <string name="settings_lyric">الكلمات</string>

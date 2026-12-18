@@ -1,6 +1,5 @@
+<!-- SF Symbols: checkmark. Source and license in assets/licenses/Symbols.txt -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"
-    android:autoMirrored="false">
-    <path android:pathData="M4,12l5,5L20,6" android:strokeColor="#FF000000" android:strokeWidth="2.7"
-        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FF000000" android:pathData="M26.9714,3.9287C26.4,3.9287 26.0857,4.1144 25.7428,4.6573L12.9143,25.1001L6.2571,16.3858C5.9,15.8858 5.5429,15.6858 5.0286,15.6858C4.2143,15.6858 3.6571,16.243 3.6571,17.0287C3.6571,17.3573 3.8,17.7287 4.0714,18.0715L11.4857,27.5144C11.9143,28.0715 12.3571,28.343 12.9714,28.343C13.5857,28.343 14.0714,28.0715 14.4143,27.543L27.9143,6.2858C28.1714,5.8715 28.2714,5.5573 28.2714,5.2287C28.2714,4.443 27.7571,3.9287 26.9714,3.9287Z" />
 </vector>

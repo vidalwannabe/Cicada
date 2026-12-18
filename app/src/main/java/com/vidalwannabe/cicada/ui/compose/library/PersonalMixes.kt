@@ -1,0 +1,121 @@
+package com.vidalwannabe.cicada.ui.compose.library
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
+import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
+import com.vidalwannabe.cicada.ui.compose.Artwork
+import com.vidalwannabe.cicada.ui.compose.musicTap
+import com.vidalwannabe.cicada.ui.compose.coverModel
+
+internal data class PersonalMix<T>(val title: Int, val tracks: List<T>, val base: Color, val glow: Color)
+
+internal fun personalMixes(feed: HomeFeed) = personalMixes(
+    feed.heavyRotation, feed.favorites,
+    feed.recentlyAdded.asSequence().flatMap { it.songList }.take(30).toList(),
+    feed.remote?.mixes.orEmpty()
+)
+
+internal fun <T> personalMixes(
+    rotation: List<T>, favorites: List<T>, newMusic: List<T>,
+    playlists: Map<String, List<T>>
+) = listOf(
+    PersonalMix(R.string.mix_rotation, rotation, Color(0xffdf3800), Color(0xffffd332)),
+    PersonalMix(R.string.mix_favorites, favorites, Color(0xff5922d6), Color(0xffed52fa)),
+    PersonalMix(R.string.mix_new, newMusic, Color(0xffbd104b), Color(0xffff8053)),
+    PersonalMix(R.string.lb_daily, playlists["daily-jams"].orEmpty(), Color(0xffdf3800), Color(0xffffd332)),
+    PersonalMix(R.string.lb_weekly, playlists["weekly-jams"].orEmpty(), Color(0xff5922d6), Color(0xffed52fa)),
+    PersonalMix(R.string.lb_explore, playlists["weekly-exploration"].orEmpty(), Color(0xff034592), Color(0xff13e3bf))
+).filter { it.tracks.isNotEmpty() }
+
+@Composable
+internal fun PickLabel(label: Int) {
+    Text(stringResource(label), Modifier.padding(bottom = 6.dp), fontSize = 15.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+internal fun LibraryActions.PickCard(album: Store.Album, width: Dp, label: Int) {
+    var menu by remember(album) { mutableStateOf(false) }
+    Column(Modifier.width(width).musicTap(onLongClick = { menu = true }, onClick = { open(album.route()) })) {
+        PickLabel(label)
+        Column(Modifier.fillMaxWidth().border(.5.dp, MaterialTheme.colorScheme.onSurface.copy(.14f), RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))) {
+            Artwork(album.coverModel(), Modifier.fillMaxWidth().aspectRatio(1f))
+            Box(Modifier.fillMaxWidth().heightIn(min = width / 3).clip(androidx.compose.ui.graphics.RectangleShape), contentAlignment = Alignment.Center) {
+                Artwork(album.coverModel(), Modifier.matchParentSize().graphicsLayer {
+                    scaleX = 1.25f
+                    scaleY = 1.25f
+                }.blur(39.dp), colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.4f) }))
+                Box(Modifier.matchParentSize().background(Color.Black.copy(.39f)))
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Caption(album.label(), lines = if (album.albumYear == null) 2 else 1)
+                    Caption(album.artist ?: stringResource(R.string.unknown_artist), .91f)
+                    album.songList.firstOrNull()?.mediaMetadata?.releaseYear?.takeIf { it > 0 }?.let {
+                        Caption(it.toString(), .9f)
+                    }
+                }
+            }
+        }
+        AlbumMenu(album, menu) { menu = false }
+    }
+}
+
+@Composable
+private fun Caption(text: String, alpha: Float = 1f, lines: Int = 1) {
+    Text(text, color = Color.White.copy(alpha), textAlign = TextAlign.Center, fontSize = 14.sp,
+        lineHeight = 17.sp, maxLines = lines, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
+    val artists = mix.tracks.mapNotNull { it.mediaMetadata.artist?.toString() }.distinct().take(6)
+    Box(Modifier.width(width).heightIn(min = width * 1.33f).clip(RoundedCornerShape(12.dp))
+        .background(mix.base).musicTap(onClick = { playback.playFrom(mix.tracks, 0) })) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            for (i in 0..3) {
+                val center = Offset(w * (i % 2), h * (i * .32f - .06f))
+                drawRect(Brush.radialGradient(
+                    0f to mix.base, .45f to mix.glow, .7f to mix.glow.copy(.48f),
+                    1f to Color.Transparent, center = center, radius = w * .76f
+                ))
+            }
+        }
+        Column(Modifier.padding(18.dp)) {
+            Text(stringResource(R.string.app_name), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(stringResource(mix.title), Modifier.padding(top = 14.dp, bottom = width / 3),
+                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 33.sp,
+                lineHeight = 34.sp, letterSpacing = (-1).sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(.30f))
+            .heightIn(min = width / 3).padding(10.dp), contentAlignment = Alignment.Center) {
+            Caption(artists.joinToString(", ").ifBlank { stringResource(R.string.unknown_artist) }, lines = 3)
+        }
+    }
+}

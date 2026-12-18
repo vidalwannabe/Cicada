@@ -18,7 +18,7 @@ android {
         throw IllegalArgumentException("releaseType must not contain \"")
     }
 
-    namespace = "org.akanework.gramophone"
+    namespace = "com.vidalwannabe.cicada"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
     ndkVersion = "28.0.13004108"
@@ -52,7 +52,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "uk.akane.accord"
+        applicationId = "com.vidalwannabe.cicada"
         minSdk = 31
         targetSdk = 36
         versionCode = 19
@@ -67,11 +67,11 @@ android {
 
     signingConfigs {
         create("release") {
-            if (project.hasProperty("AKANE_RELEASE_KEY_ALIAS")) {
-                storeFile = file(project.properties["AKANE_RELEASE_STORE_FILE"].toString())
-                storePassword = project.properties["AKANE_RELEASE_STORE_PASSWORD"].toString()
-                keyAlias = project.properties["AKANE_RELEASE_KEY_ALIAS"].toString()
-                keyPassword = project.properties["AKANE_RELEASE_KEY_PASSWORD"].toString()
+            if (project.hasProperty("CICADA_RELEASE_KEY_ALIAS")) {
+                storeFile = file(project.properties["CICADA_RELEASE_STORE_FILE"].toString())
+                storePassword = project.properties["CICADA_RELEASE_STORE_PASSWORD"].toString()
+                keyAlias = project.properties["CICADA_RELEASE_KEY_ALIAS"].toString()
+                keyPassword = project.properties["CICADA_RELEASE_KEY_PASSWORD"].toString()
             }
         }
     }
@@ -106,13 +106,13 @@ android {
                 isMinifyEnabled = false
                 isProfileable = true
             }
-            if (project.hasProperty("AKANE_RELEASE_KEY_ALIAS")) {
+            if (project.hasProperty("CICADA_RELEASE_KEY_ALIAS")) {
                 signingConfig = signingConfigs["release"]
             }
         }
         debug {
             applicationIdSuffix = ".debug"
-            if (project.hasProperty("AKANE_RELEASE_KEY_ALIAS")) {
+            if (project.hasProperty("CICADA_RELEASE_KEY_ALIAS")) {
                 signingConfig = signingConfigs["release"]
             }
         }
@@ -191,6 +191,7 @@ dependencies {
 
     debugImplementation("com.squareup.leakcanary:leakcanary-android:3.0-alpha-8")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 
 fun String.runCommand(

@@ -91,8 +91,6 @@
     <string name="home_menu_about">О приложении</string>
     <string name="check_for_updates">Следите за обновлениями в нашем канале!</string>
     <string name="settings_content_based_color_summary">Включить генерацию цветов на основе обложек альбомов</string>
-    <string name="opensource_info">С открытым исходным кодом под лицензией GPL-3.0
-\nАвторские права © 2024 Akane Foundation</string>
     <string name="playlist_favourite">Избранное</string>
     <string name="now_playing">Сейчас играет</string>
     <string name="settings_default_progress_bar_summary">Включить индикатор выполнения в стиле material</string>
@@ -110,7 +108,7 @@
     <string name="settings_library_summary">Управление медиатекой</string>
     <string name="settings_player_ui">Интерфейс плеера</string>
     <string name="settings_behavior_summary">Фильтры, поведение при запуске</string>
-    <string name="settings_about_gramophone">О приложении</string>
+    <string name="settings_about_cicada">О приложении</string>
     <string name="settings_customization_summary">Управление параметрами персонализации</string>
     <string name="settings_about_app">О приложении</string>
     <string name="settings_player_ui_summary">Интерфейс плеера и тексты песен</string>

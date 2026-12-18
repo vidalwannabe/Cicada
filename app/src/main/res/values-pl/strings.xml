@@ -25,7 +25,7 @@
     <string name="disc">Płyta</string>
     <string name="settings_behavior_summary">Dostosuj zachowanie aplikacji</string>
     <string name="settings_app_theme">Motyw aplikacji</string>
-    <string name="settings_about_gramophone">Informacje o aplikacji</string>
+    <string name="settings_about_cicada">Informacje o aplikacji</string>
     <string name="compact_list">Lista (kompaktowa)</string>
     <string name="dialog_album_artist">Wykonawca albumu</string>
     <string name="settings_customization_summary">Zarządzaj opcjami personalizacji</string>
@@ -72,8 +72,6 @@
     <string name="dialog_mime">Typ MIME</string>
     <string name="dialog_year">Rok</string>
     <string name="dialog_artist">Wykonawca</string>
-    <string name="opensource_info">Otwarte oprogramowanie na licencji GPL-3.0
-\nCopyright © 2024 Akane Foundation</string>
     <string name="playlist_favourite">Ulubione</string>
     <string name="settings_player_options">Ustawienia dźwięku</string>
     <string name="settings_lyric">Tekst utworu</string>

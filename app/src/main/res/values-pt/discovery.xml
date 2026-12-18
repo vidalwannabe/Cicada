@@ -1,0 +1,15 @@
+<resources>
+    <string name="discovery_new_music_subtitle">Novidades e descobertas recentes da sua biblioteca</string>
+    <string name="discovery_featured">Adicionados recentemente à biblioteca</string>
+    <string name="discovery_recent_subtitle">Suas músicas reproduzidas recentemente</string>
+    <string name="discovery_no_recent">Seu histórico de reprodução aparecerá aqui.</string>
+    <string name="discovery_local_stations">Estações da sua biblioteca</string>
+    <string name="discovery_radio_subtitle">Crie uma seleção aleatória com artistas e gêneros da sua coleção.</string>
+    <string name="discovery_no_stations">Adicione músicas à biblioteca para criar estações locais.</string>
+    <string name="discovery_station">Estação da biblioteca</string>
+    <plurals name="discovery_station_description">
+        <item quantity="one">%1$d música da biblioteca</item>
+        <item quantity="other">%1$d músicas da biblioteca</item>
+    </plurals>
+    <string name="discovery_no_new_music">Novos álbuns e artistas aparecerão aqui conforme sua biblioteca crescer.</string>
+</resources>

@@ -1,0 +1,105 @@
+package com.vidalwannabe.cicada.ui.compose.library
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
+import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.logic.appPreferences
+import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
+import com.vidalwannabe.cicada.ui.compose.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val categories = listOf(
+    Page.PLAYLISTS to R.drawable.ic_library_link_icon_playlists,
+    Page.ARTISTS to R.drawable.ic_library_link_icon_artists,
+    Page.ALBUMS to R.drawable.ic_library_link_icon_album,
+    Page.SONGS to R.drawable.ic_library_link_icon_songs,
+    Page.GENRES to R.drawable.ic_genres,
+    Page.YEARS to R.drawable.ic_calendar,
+    Page.FOLDERS to R.drawable.ic_folder,
+    Page.FILESYSTEM to R.drawable.ic_collections_bookmark
+)
+private const val LIBRARY_LINKS = "library_links"
+
+@Composable
+internal fun LibraryActions.Collection(active: Boolean, general: @Composable RowScope.() -> Unit) {
+    val prefs = remember { activity.appPreferences() }
+    val visible by preferenceValue(prefs, LIBRARY_LINKS) {
+        prefs.getStringSet(LIBRARY_LINKS, null)?.toSet() ?: categories.map { it.first.name }.toSet()
+    }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val albums = library.albumItemList.observeValue().orEmpty()
+    val recent by produceState<List<Store.Album>>(emptyList(), albums) {
+        value = withContext(Dispatchers.Default) { recentlyAddedAlbums(albums) }
+    }
+    BackHandler(active && editing) { editing = false }
+    LibraryPage(stringResource(R.string.library), actions = {
+        if (editing) MusicTextButton(R.string.library_done, Modifier.padding(end = 6.dp), bold = true) { editing = false }
+        else {
+            Box {
+                MusicIconButton(R.drawable.ic_ellipsis, R.string.library_more) { menu = true }
+                CicadaMenu(menu, { menu = false }) {
+                    MenuAction({ Text(stringResource(R.string.library_edit_title)) }, {
+                        menu = false
+                        editing = true
+                    }, icon = R.drawable.ic_edit)
+                }
+            }
+            general()
+        }
+    }) {
+        LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
+            contentPadding = PaddingValues(start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.animateContentSize()) {
+                    categories.forEach { (page, icon) ->
+                        val shown = page.name in visible
+                        AnimatedVisibility(editing || shown) {
+                            Column {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                                    .musicTap(scale = .985f) {
+                                        if (!editing) open(Route(page))
+                                        else {
+                                            val next = if (shown) visible - page.name else visible + page.name
+                                            if (next.isNotEmpty()) prefs.edit { putStringSet(LIBRARY_LINKS, next) }
+                                        }
+                                    }, verticalAlignment = Alignment.CenterVertically) {
+                                    if (editing) SelectionMark(shown, Modifier.padding(end = 12.dp))
+                                    Icon(painterResource(icon), null, Modifier.size(27.dp), MaterialTheme.colorScheme.primary)
+                                    Text(stringResource(requireNotNull(page.categoryTitle)),
+                                        Modifier.weight(1f).padding(start = 10.dp), style = musicTypography.bodyLarge,
+                                        fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (!editing) Disclosure()
+                                }
+                                DividerLine(Modifier.padding(start = if (editing) 72.dp else 37.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            if (recent.isNotEmpty() && !editing) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(R.string.recently_added), Modifier.padding(top = 24.dp, bottom = 6.dp),
+                        style = musicTypography.headlineSmall)
+                }
+                items(recent) { album -> AlbumGridCard(album) }
+            }
+        }
+    }
+}

@@ -1,16 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@android:id/background">
-        <shape
-            android:shape="rectangle"
-            android:tint="@color/contrast_colorBackgroundContainer">
-            <corners android:radius="0dp" />
-        </shape>
-    </item>
-    <item
-        android:bottom="12dp"
-        android:drawable="@drawable/genres_art"
-        android:left="12dp"
-        android:right="12dp"
-        android:top="12dp" />
-</layer-list>
+<!-- SF Symbols: music.quarternote.3. Source and license in assets/licenses/Symbols.txt -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="@color/music_placeholder" android:pathData="M0,0H32V32H0Z" />
+    <group android:pivotX="16" android:pivotY="16" android:scaleX=".54" android:scaleY=".54">
+        <path android:fillColor="@color/music_placeholder_note" android:pathData="M19.8864,4.9659C19.4659,4.9659 19.1136,5.3182 19.1136,5.7273L19.1136,14.1023C19.1136,14.6591 18.8977,15.0227 18.3977,15.125L16.5909,15.5C14.2954,15.9773 13.2273,17.1364 13.2273,18.875C13.2273,20.6136 14.5795,21.8409 16.4659,21.8409C18.1477,21.8409 20.6477,20.6023 20.6477,17.2727L20.6477,5.7273C20.6477,5.3182 20.3068,4.9659 19.8864,4.9659ZM9.5682,10.7727C9.1477,10.7727 8.7955,11.1137 8.7955,11.5341L8.7955,19.8977C8.7955,20.4546 8.5795,20.8296 8.0795,20.9205L6.2727,21.2955C3.9773,21.7841 2.9091,22.9318 2.9091,24.6705C2.9091,26.4205 4.2614,27.6364 6.1477,27.6364C7.8295,27.6364 10.3295,26.3977 10.3295,23.0796L10.3295,11.5341C10.3295,11.1137 9.9886,10.7727 9.5682,10.7727ZM28.3068,10.7727C27.8863,10.7727 27.5341,11.125 27.5341,11.5341L27.5341,19.8977C27.5341,20.4659 27.3068,20.8296 26.8182,20.9205L25.0,21.3068C22.7159,21.7841 21.6477,22.9432 21.6477,24.6705C21.6477,26.4205 22.9886,27.6364 24.8863,27.6364C26.5568,27.6364 29.0682,26.3977 29.0682,23.0796L29.0682,11.5341C29.0682,11.125 28.7159,10.7727 28.3068,10.7727Z" />
+    </group>
+</vector>

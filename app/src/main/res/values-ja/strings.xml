@@ -77,8 +77,6 @@
     <string name="settings_default_progress_bar">デフォルトのプログレスバー</string>
     <string name="settings_default_progress_bar_summary">マテリアルスタイルのプログレスバーを有効化します</string>
     <string name="home_menu_about">アプリについて</string>
-    <string name="opensource_info">Open-sourced under GPL-3.0
-\nCopyright © 2024 Akane Foundation</string>
     <string name="playlist_favourite">お気に入り</string>
     <!-- Not translatable -->
     <string name="now_playing">再生中</string>
@@ -98,7 +96,7 @@
     <string name="settings_player_ui_summary">フルプレーヤーの UI と歌詞を設定します</string>
     <string name="settings_appearance_summary">アプリの外観とテーマを設定します</string>
     <string name="settings_about_app">アプリの情報</string>
-    <string name="settings_about_gramophone">アプリについて</string>
+    <string name="settings_about_cicada">アプリについて</string>
     <string name="settings_behavior_summary">フィルターと起動時の動作を設定します</string>
     <string name="settings_category_links">リンク</string>
     <string name="settings_library">ライブラリ</string>
@@ -183,8 +181,6 @@
     <string name="recommendations">おすすめ</string>
     <string name="new_songs">新しい曲</string>
     <string name="recently_played">最近再生した曲</string>
-    <string name="main_developers">メインデベロッパー</string>
-    <string name="side_developers">サイドデベロッパー</string>
     <string name="acknowledgements">謝辞</string>
     <string name="app_libraries">ライブラリ</string>
     <string name="blur_lyrics">歌詞をぼかす</string>

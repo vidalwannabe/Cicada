@@ -1,10 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@android:id/background">
-        <shape
-            android:shape="rectangle"
-            android:tint="@color/contrast_colorBackgroundContainer">
-            <corners android:radius="0dp" />
-        </shape>
-    </item>
-</layer-list>
+<!-- SF Symbols: music.note.list. Source and license in assets/licenses/Symbols.txt -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="@color/music_placeholder" android:pathData="M0,0H32V32H0Z" />
+    <group android:pivotX="16" android:pivotY="16" android:scaleX=".54" android:scaleY=".54">
+        <path android:fillColor="@color/music_placeholder_note" android:pathData="M4.05,8.275C3.575,8.275 3.2,8.65 3.2,9.1125C3.2,9.575 3.575,9.9625 4.05,9.9625L15.225,9.9625C15.6875,9.9625 16.075,9.575 16.075,9.1125C16.075,8.65 15.6875,8.275 15.225,8.275ZM4.05,12.725C3.575,12.725 3.2,13.0875 3.2,13.55C3.2,14.025 3.5625,14.4125 4.05,14.4125L15.225,14.4125C15.7,14.4125 16.075,14.025 16.075,13.55C16.075,13.0875 15.6875,12.725 15.225,12.725ZM4.05,17.175C3.575,17.175 3.2,17.55 3.2,18.0125C3.2,18.4875 3.5625,18.8625 4.05,18.8625L15.225,18.8625C15.7,18.8625 16.075,18.4875 16.075,18.0125C16.075,17.55 15.6875,17.175 15.225,17.175ZM27.7325,3.6907C27.661,3.6907 27.5874,3.6978 27.5125,3.7125L21.0875,5.1125C20.2875,5.2875 19.85,5.725 19.85,6.425L19.875,20.325C19.9375,20.9375 19.65,21.3375 19.1,21.45L17.1125,21.8625C14.6125,22.3875 13.4375,23.6625 13.4375,25.55C13.4375,27.4625 14.9125,28.8 16.9875,28.8C18.825,28.8 21.575,27.45 21.575,23.8125L21.575,12.375C21.575,11.7125 21.7,11.575 22.2875,11.45L28.0,10.2C28.425,10.1125 28.6875,9.7875 28.6875,9.375L28.6875,4.675C28.6875,4.0904 28.269,3.6907 27.7325,3.6907Z" />
+    </group>
+</vector>

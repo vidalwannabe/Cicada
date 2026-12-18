@@ -1,6 +1,6 @@
 # Cicada 1.0
 
-O pacote Android continua sendo `uk.akane.accord`. A versão 1.0 usa o código 19 e pode atualizar a Beta 2 quando os APKs são assinados com a mesma chave.
+O pacote Android é `com.vidalwannabe.cicada`. A versão 1.0 usa o código 19 e é instalada separadamente das versões com o identificador anterior. Os dados locais dessas versões não são transferidos automaticamente.
 
 ## Biblioteca
 

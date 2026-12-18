@@ -1,0 +1,125 @@
+package com.vidalwannabe.cicada.ui.compose.player
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vidalwannabe.cicada.logic.utils.LrcUtils.Label
+import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Lyric
+import com.vidalwannabe.cicada.ui.compose.musicTypography
+import kotlin.math.sin
+
+/** A timed word can cross a line break. Measure the actual glyph extents once
+ * per text layout instead of allocating styled strings at display frame rate. */
+private data class WordRun(
+    val left: Float, val top: Float, val right: Float, val bottom: Float,
+    val rtl: Boolean, val start: Long, val end: Long
+)
+
+private fun TextLayoutResult.runs(lyric: Lyric) = buildList {
+    var cursor = 0
+    val length = layoutInput.text.length
+    for ((boundary, start, end) in lyric.wordTimestamps) {
+        val stop = boundary.coerceIn(cursor, length)
+        val word = cursor
+        while (cursor < stop) {
+            val line = getLineForOffset(cursor)
+            val rtl = getBidiRunDirection(cursor) == ResolvedTextDirection.Rtl
+            val first = cursor
+            val box = getBoundingBox(cursor++)
+            var left = box.left
+            var right = box.right
+            while (cursor < stop && cursor < getLineEnd(line) &&
+                (getBidiRunDirection(cursor) == ResolvedTextDirection.Rtl) == rtl) {
+                val glyph = getBoundingBox(cursor++)
+                left = minOf(left, glyph.left)
+                right = maxOf(right, glyph.right)
+            }
+            fun time(index: Int) = start + (end - start) * (index - word) / (stop - word)
+            if (right > left) add(WordRun(left, getLineTop(line), right, getLineBottom(line),
+                rtl, time(first), time(cursor)))
+        }
+    }
+}
+
+private fun Modifier.reveal(runs: List<WordRun>, clock: State<Long>) =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+        val waiting = Color.White.copy(.42f)
+        val feather = 10.dp.toPx()
+        onDrawWithContent {
+            drawContent()
+            val ms = clock.value
+            for (run in runs) {
+                if (ms >= run.end) continue
+                val origin = Offset(run.left, run.top)
+                val area = Size(run.right - run.left, run.bottom - run.top)
+                if (ms <= run.start) {
+                    drawRect(waiting, origin, area, blendMode = BlendMode.DstIn)
+                } else {
+                    val part = lyricWordProgress(ms, run.start, run.end)
+                    val advance = (area.width + feather * 2f) * part - feather
+                    val edge = if (run.rtl) run.right - advance else run.left + advance
+                    val colors = if (run.rtl) listOf(waiting, Color.White) else listOf(Color.White, waiting)
+                    drawRect(Brush.horizontalGradient(colors, edge - feather, edge + feather),
+                        origin, area, blendMode = BlendMode.DstIn)
+                }
+            }
+        }
+    }
+
+@Composable
+internal fun Verse(
+    line: Lyric, alignEnd: Boolean, selected: Boolean, position: State<Long>
+) {
+    val screen = LocalConfiguration.current
+    val font = when {
+        line.startTimestamp == null -> 23.sp
+        line.label == Label.Background -> 22.sp
+        screen.screenHeightDp < 500 -> 26.sp
+        screen.screenWidthDp < 360 -> 29.sp
+        else -> 33.sp
+    }
+    var measured by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
+    val timed = selected && line.wordTimestamps.isNotEmpty()
+    val parts = remember(line, measured) { measured?.runs(line).orEmpty() }
+    val alignment = if (alignEnd) TextAlign.End else TextAlign.Start
+    Text(line.content, Modifier.fillMaxWidth().then(if (timed && parts.isNotEmpty())
+        Modifier.reveal(parts, position) else Modifier),
+        color = primary, fontSize = font, lineHeight = font * 1.18f, style = musicTypography.headlineLarge,
+        letterSpacing = (-.52).sp, textAlign = alignment,
+        onTextLayout = { if (line.wordTimestamps.isNotEmpty()) measured = it })
+    if (line.translationContent.isNotBlank()) {
+        Text(line.translationContent, Modifier.fillMaxWidth().padding(top = 5.dp),
+            primary.copy(.79f), style = musicTypography.titleLarge, textAlign = alignment)
+    }
+}
+
+@Composable
+internal fun Instrumental(line: Lyric, position: State<Long>) {
+    val start = line.startTimestamp ?: return
+    val end = line.endTimestamp ?: return
+    Canvas(Modifier.size(65.dp, 38.dp)) {
+        val ms = position.value
+        val progress = lyricWordProgress(ms, start, end)
+        val fade = ((end - ms).toFloat() / 380f).coerceIn(0f, 1f)
+        repeat(3) { index ->
+            val phase = sin(((ms - start) / 260.0 - index * .63)).toFloat()
+            val lit = (progress * 3 - index).coerceIn(0f, 1f)
+            drawCircle(Color.White.copy((.36f + lit * .64f) * fade),
+                (5.5f + phase * .85f).dp.toPx() * fade,
+                Offset((8 + 20 * index).dp.toPx(), size.height * .5f + (phase * 1.5f).dp.toPx()))
+        }
+    }
+}

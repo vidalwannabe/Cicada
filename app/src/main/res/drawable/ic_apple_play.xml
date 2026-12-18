@@ -1,13 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
+<!-- SF Symbols: play.fill. Source and license in assets/licenses/Symbols.txt -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="38dp"
-    android:height="38dp"
-    android:viewportWidth="38.0"
-    android:viewportHeight="38.0">
-    <path
-        android:fillColor="#FF000000"
-        android:fillType="nonZero"
-        android:pathData="M7.5776,36C5.619,36 4.1567,34.6943 4,32.5008L4,5.4992C4.1567,3.3057 5.619,2 7.5776,2C8.5438,2 9.2227,2.2873 10.3195,2.8618L35.1536,15.5269C36.9293,16.4409 38,17.3287 38,19C38,20.6713 36.9293,21.5591 35.1536,22.4731L10.3195,35.1382C9.2227,35.7127 8.5438,36 7.5776,36Z"
-        android:strokeWidth="1.0"
-        android:strokeColor="#00000000" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FF000000" android:pathData="M7.6935,2.8386C6.5968,2.8386 5.6774,3.5967 5.6774,5.1934L5.6774,27.5805C5.6774,29.1773 6.5968,29.9354 7.6935,29.9354C8.1774,29.9354 8.6774,29.7741 9.1774,29.516L27.9677,18.5322C29.3064,17.758 29.758,17.2257 29.758,16.387C29.758,15.5322 29.3064,15.016 27.9677,14.2418L9.1774,3.258C8.6774,2.9838 8.1774,2.8386 7.6935,2.8386Z" />
 </vector>

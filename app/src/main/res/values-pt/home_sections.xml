@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_recently_played">Reproduzidas recentemente</string>
+    <string name="home_recently_played">Reproduzidos recentemente</string>
     <string name="home_where_youve_been">Por onde você andou</string>
     <string name="home_songs_you_might_like">Músicas que você pode gostar</string>
     <string name="home_unfinished_business">Para continuar ouvindo</string>
     <string name="home_heavy_rotation">Em alta rotação</string>
     <string name="home_artist_spotlight">Artistas em destaque</string>
     <string name="home_albums_you_love">Álbuns que você adora</string>
-    <string name="home_new_releases">Novos lançamentos</string>
+    <string name="home_new_releases">Novos lançamentos para você</string>
     <string name="home_recently_added">Adicionados recentemente</string>
     <string name="home_new_faces">Novos nomes</string>
     <string name="home_rediscover">Redescubra</string>

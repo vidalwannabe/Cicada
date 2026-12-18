@@ -20,8 +20,6 @@
     <string name="unknown_playlist">Danh sách phát không xác định</string>
     <string name="dialog_year">Năm</string>
     <string name="dialog_artist">Nghệ sĩ</string>
-    <string name="opensource_info">Mã nguồn mở theo GPL-3.0
-\nBản quyền © 2024 Akane Foundation</string>
     <string name="playlist_favourite">Yêu thích</string>
     <string name="home_menu_settings">Cài đặt</string>
     <string name="home_menu_refresh">Làm mới</string>
@@ -96,7 +94,7 @@
     <string name="settings_library_summary">Quản lí thư viện phương tiện</string>
     <string name="settings_player_ui">Giao diện phát</string>
     <string name="settings_behavior_summary">Tùy chỉnh các hành vi của ứng dụng</string>
-    <string name="settings_about_gramophone">Giới thiệu ứng dụng</string>
+    <string name="settings_about_cicada">Giới thiệu ứng dụng</string>
     <string name="settings_customization_summary">Quản lí các tùy chọn tùy chỉnh</string>
     <string name="settings_about_app">Giới thiệu</string>
     <string name="settings_player_ui_summary">Tinh chỉnh giao diện phát</string>

@@ -81,8 +81,6 @@
     <string name="unknown_year">Année inconnue</string>
     <string name="unknown_version">Version inconnue</string>
     <string name="unknown_artist">Artiste inconnu</string>
-    <string name="opensource_info">Code source ouvert sous la licence GPL-3.0
-\nCopyright © 2024 Akane Foundation</string>
     <string name="playlist_favourite">Favori</string>
     <string name="settings_default_progress_bar">Barre de progression par défaut</string>
     <string name="home_menu_about">À propos</string>
@@ -98,7 +96,7 @@
     <string name="settings_player_ui">Interface du lecteur</string>
     <string name="disc">Disque</string>
     <string name="settings_behavior_summary">Filtres, paramètres de démarrage</string>
-    <string name="settings_about_gramophone">À propos de l\'application</string>
+    <string name="settings_about_cicada">À propos de l\'application</string>
     <string name="settings_customization_summary">Gérer les paramètres de personnalisation</string>
     <string name="settings_title_bold">Titre en gras</string>
     <string name="settings_audio">Audio</string>

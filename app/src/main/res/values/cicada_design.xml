@@ -7,8 +7,8 @@
     <color name="cicada_player_secondary">#66FFFFFF</color>
     <dimen name="cicada_queue_title">17sp</dimen>
     <dimen name="cicada_recommendation_size">168dp</dimen>
-    <dimen name="cicada_row_caption">12sp</dimen>
-    <dimen name="cicada_row_cover_gap">18dp</dimen>
-    <dimen name="cicada_row_inset">24dp</dimen>
+    <dimen name="cicada_row_caption">13sp</dimen>
+    <dimen name="cicada_row_cover_gap">12dp</dimen>
+    <dimen name="cicada_row_inset">20dp</dimen>
     <dimen name="cicada_row_title">17sp</dimen>
 </resources>

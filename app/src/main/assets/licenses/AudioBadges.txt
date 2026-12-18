@@ -1,0 +1,10 @@
+Apple Lossless Logo 2 — Apple Inc.
+https://commons.wikimedia.org/wiki/File:Apple_Lossless_Logo_2.svg
+https://upload.wikimedia.org/wikipedia/commons/e/e6/Apple_Lossless_Logo_2.svg
+
+Dolby Atmos — Dolby Laboratories
+https://commons.wikimedia.org/wiki/File:Dolby_Atmos_(logo).svg
+https://upload.wikimedia.org/wikipedia/commons/a/a8/Dolby_Atmos_(logo).svg
+
+The paths are adapted for Android VectorDrawable to indicate the source audio format.
+The trademarks belong to their respective owners.

@@ -57,8 +57,8 @@
     <string name="shuffle">Shuffle</string>
     <string name="repeat_mode">Repeat mode</string>
     <string name="unknown_playlist">Unknown playlist</string>
-    <string name="gramophone_crashed" translatable="false">Crash log</string>
-    <string name="crash_accord_version" translatable="false">Cicada version</string>
+    <string name="cicada_crashed" translatable="false">Crash log</string>
+    <string name="crash_cicada_version" translatable="false">Cicada version</string>
     <string name="crash_phone_model" translatable="false">Model</string>
     <string name="crash_phone_brand" translatable="false">Brand</string>
     <string name="crash_sdk_level" translatable="false">SDK Level</string>
@@ -96,13 +96,11 @@
     <string name="settings_default_progress_bar">Default progress bar</string>
     <string name="settings_default_progress_bar_summary">Enable material styled progress bar</string>
     <string name="home_menu_about">About</string>
-    <string name="opensource_info">Open-sourced under GPL-3.0\nCopyright © 2024 Akane Foundation</string>
     <string name="playlist_favourite">Favourite</string>
     <!-- Not translatable -->
     <string name="github_profile" translatable="false">https://github.com/vidalwannabe</string>
     <string name="app_name" translatable="false">Cicada</string>
     <string name="default_time" translatable="false">0:00</string>
-    <string name="settings_contributors_detail" translatable="false">AkaneTan, 123Duo3, nift4</string>
     <string name="upper_folder" translatable="false">..</string>
     <string name="now_playing">Now playing</string>
     <string name="settings_content_based_color_summary">Enable album based color generation</string>
@@ -121,7 +119,7 @@
     <string name="settings_player_ui_summary">Full player UI, lyrics</string>
     <string name="settings_appearance_summary">Light, dark or system theme</string>
     <string name="settings_about_app">About</string>
-    <string name="settings_about_gramophone">About application</string>
+    <string name="settings_about_cicada">About application</string>
     <string name="settings_behavior_summary">Filters, lyrics and autoplay</string>
     <string name="settings_category_links">Links</string>
     <string name="settings_library">Library</string>
@@ -207,32 +205,7 @@
     <string name="recommendations">Recommendations</string>
     <string name="new_songs">New songs</string>
     <string name="recently_played">Recently played</string>
-    <string name="main_developers">Main developers</string>
-    <string name="akane" translatable="false">あかね</string>
-    <string name="akanetan" translatable="false">\@AkaneTan</string>
-    <string name="akane_job" translatable="false">Coder &amp;\nDesigner</string>
-    <string name="duo3" translatable="false">123哆3</string>
-    <string name="duo3_tag" translatable="false">\@123Duo3</string>
-    <string name="duo3_job" translatable="false">Lead\nDesigner</string>
-    <string name="nick" translatable="false">nift4</string>
-    <string name="nick_tag" translatable="false">\@nift4</string>
-    <string name="awainatsu_job" translatable="false">Lead\nDeveloper</string>
-    <string name="side_developers">Side developers</string>
-    <string name="lazar" translatable="false">Lazar</string>
-    <string name="lazar_tag" translatable="false">\@lazrdev</string>
-    <string name="awainatsu_tag" translatable="false">\@awainatsu</string>
-    <string name="awainatsu" translatable="false">淡い夏</string>
-    <string name="luka" translatable="false">Luka Lanczos</string>
-    <string name="luka_tag" translatable="false">\@LukaLanczos</string>
-    <string name="skyd" translatable="false">SkyD666</string>
-    <string name="skyd_tag" translatable="false">\@SkyD666</string>
     <string name="acknowledgements">Acknowledgements</string>
-    <string name="ack1" translatable="false">maximiliaan</string>
-    <string name="ack1_desc" translatable="false">\@maximiliaan</string>
-    <string name="ack2" translatable="false">Alexander Brunswig</string>
-    <string name="ack2_desc" translatable="false">\@NurKeinNeid</string>
-    <string name="ack3" translatable="false">ash az</string>
-    <string name="ack3_desc" translatable="false">\@nabpeepol</string>
     <string name="app_libraries">Libraries</string>
     <string name="lib1" translatable="false">AndroidX</string>
     <string name="lib1_desc" translatable="false">https://github.com/androidx/androidx</string>

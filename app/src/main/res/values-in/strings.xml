@@ -73,8 +73,6 @@
     <string name="grid">Grid</string>
     <string name="list">Daftar</string>
     <string name="natural_order">Natural order</string>
-    <string name="opensource_info">Open-sourced under GPL-3.0
-\nCopyright © 2024 Akane Foundation</string>
     <string name="settings_content_based_color">Warna berdasarkan konten</string>
     <string name="dialog_disc_number">Nomor disc</string>
     <string name="settings_content_based_color_summary">Aktifkan warna berdasarkan album untuk lembaran bawah</string>
@@ -121,7 +119,7 @@
     <string name="settings_blacklist_folder_summary">Filter lagu dari folder tertentu. (Memerlukan rescan)</string>
     <string name="unknown_version">Versi tidak dikenal</string>
     <string name="unknown_year">Tahun tidak dikenal</string>
-    <string name="settings_about_gramophone">Tentang aplikasi</string>
+    <string name="settings_about_cicada">Tentang aplikasi</string>
     <string name="dialog_album_artist">Artis album</string>
     <string name="category_albums">Album</string>
     <string name="category_artists">Artis</string>

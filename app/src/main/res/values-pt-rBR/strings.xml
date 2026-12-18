@@ -24,7 +24,7 @@
     <string name="disc">Disco</string>
     <string name="settings_behavior_summary">Filtros, letras e reprodução automática</string>
     <string name="settings_app_theme">Tema do aplicativo</string>
-    <string name="settings_about_gramophone">Sobre o aplicativo</string>
+    <string name="settings_about_cicada">Sobre o aplicativo</string>
     <string name="compact_list">Lista (compacta)</string>
     <string name="dialog_album_artist">Artista do álbum</string>
     <string name="settings_customization_summary">Gerenciar opções de personalização</string>
@@ -64,11 +64,9 @@
     <string name="dialog_mime">Tipo do MIME</string>
     <string name="dialog_year">Ano</string>
     <string name="dialog_artist">Artista</string>
-    <string name="opensource_info">Open-sourced under GPL-3.0
-\nCopyright © 2024 Akane Foundation</string>
     <string name="playlist_favourite">Favorito</string>
     <string name="settings_player_options">Áudio</string>
-    <string name="home_menu_settings">Configurações</string>
+    <string name="home_menu_settings">Ajustes</string>
     <string name="settings_category_links">Links</string>
     <string name="home_menu_refresh">Atualizar</string>
     <string name="settings_contributors">Colaboradores</string>
@@ -98,10 +96,10 @@
     <string name="category_playlists">Playlists</string>
     <string name="follow_system">Seguir o sistema</string>
     <string name="list">Lista</string>
-    <string name="recent_searches">Pesquisas recentes</string>
-    <string name="clear_history">Limpar tudo</string>
+    <string name="recent_searches">Recentes</string>
+    <string name="clear_history">Limpar</string>
     <string name="remove_query">Remover %1$s do histórico</string>
-    <string name="search">Pesquisar</string>
+    <string name="search">Buscar</string>
     <string name="now_playing">Reproduzindo</string>
     <string name="grid">Grade</string>
     <plurals name="songs">
@@ -110,7 +108,7 @@
         <item quantity="other">%d Músicas</item>
     </plurals>
     <string name="settings_default_progress_bar_summary">Ativar barra de progresso com material design</string>
-    <string name="recently_added">Adicionadas recentemente</string>
+    <string name="recently_added">Adicionados recentemente</string>
     <string name="dialog_genre">Gênero</string>
     <string name="settings_content_based_color_summary">Ativar esquema de cores baseado na arte do álbum</string>
     <string name="unknown_genre">Gênero desconhecido</string>

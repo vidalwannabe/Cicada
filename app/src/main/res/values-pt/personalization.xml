@@ -1,9 +1,9 @@
 <resources>
-    <string name="home_picks">Sugestões destacadas para você</string>
+    <string name="home_picks">Destaques para você</string>
     <string name="home_made_for_you">Feito para você</string>
     <string name="home_album_pick">Álbum em destaque</string>
     <string name="listen_again">Ouça novamente</string>
-    <string name="mix_rotation">Mix em alta rotação</string>
+    <string name="mix_rotation">Mix de alta rotação</string>
     <string name="mix_favorites">Mix de favoritas</string>
     <string name="mix_discover">Mix de descobertas</string>
     <string name="mix_new">Mix de novidades</string>
@@ -32,6 +32,5 @@
     <string name="lb_songs">Sugestões do ListenBrainz</string>
     <string name="lb_nomatch">Ainda não há recomendações do ListenBrainz que correspondam à biblioteca.</string>
     <string name="lb_loading">Atualizando ListenBrainz…</string>
-    <string name="lb_recent_tracks">Músicas ouvidas recentemente</string>
     <string name="lb_waiting">O ListenBrainz ainda não retornou mixes ou sugestões para você.</string>
 </resources>

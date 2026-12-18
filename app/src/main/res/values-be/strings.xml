@@ -49,8 +49,6 @@
     <string name="dialog_mime">Тып міма</string>
     <string name="dialog_year">Год</string>
     <string name="dialog_artist">Выканаўца</string>
-    <string name="opensource_info">З адкрытым зыходным кодам пад ліцэнзіяй GPL-3.0
-\nАўтарскае права © 2024 Akane Foundation</string>
     <string name="playlist_favourite">Абраны</string>
     <string name="home_menu_settings">Налады</string>
     <string name="home_menu_refresh">Перасканаваць</string>
@@ -106,7 +104,7 @@
     <string name="settings_title_center_summary">Выкарыстоўваць цэнтраваны загаловак для прайгравальніка</string>
     <string name="settings_album_round_corner">Закругленне кутоў вокладкі альбома</string>
     <string name="settings_behavior_summary">Фільтры, паводзіны запуску</string>
-    <string name="settings_about_gramophone">Аб праграме</string>
+    <string name="settings_about_cicada">Аб праграме</string>
     <string name="settings_title_bold">Тоўсты загаловак</string>
     <string name="settings_audio">Гук</string>
     <string name="settings_about_app">Аб праграме</string>

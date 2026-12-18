@@ -49,8 +49,6 @@
     <string name="dialog_mime">Тип міма</string>
     <string name="dialog_year">Рік</string>
     <string name="dialog_artist">Виконавець</string>
-    <string name="opensource_info">З відкритим кодом під ліцензією GPL-3.0
-\nАвторські права © 2024 Akane Foundation</string>
     <string name="playlist_favourite">Вибране</string>
     <string name="home_menu_settings">Налаштування</string>
     <string name="home_menu_refresh">Пересканувати</string>
@@ -108,7 +106,7 @@
     <string name="settings_library_summary">Управління медіатекою</string>
     <string name="settings_player_ui">Інтерфейс плеєра</string>
     <string name="settings_behavior_summary">Фільтри, поведінка запуску</string>
-    <string name="settings_about_gramophone">Про додаток</string>
+    <string name="settings_about_cicada">Про додаток</string>
     <string name="settings_customization_summary">Управління параметрами персоналізації</string>
     <string name="settings_about_app">Про додаток</string>
     <string name="settings_player_ui_summary">Налаштуйте інтерфейс програвача</string>

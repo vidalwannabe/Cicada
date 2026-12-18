@@ -73,8 +73,6 @@
     <string name="equalizer_not_found">均衡器未找到！</string>
     <string name="compact_list">列表（緊湊）</string>
     <string name="check_for_updates">查看我們的頻道來獲取更新！</string>
-    <string name="opensource_info">基於 GPL-3.0 協議開源
-\n版權所有 © 2024 Akane Foundation</string>
     <string name="settings_default_progress_bar">啟用默認進度條</string>
     <string name="home_menu_about">關於</string>
     <string name="settings_default_progress_bar_summary">啟用老樣式的進度條</string>
@@ -96,7 +94,7 @@
     <string name="settings_player_ui_summary">調整播放器界面</string>
     <string name="settings_appearance_summary">設置程序外觀</string>
     <string name="settings_about_app">關於</string>
-    <string name="settings_about_gramophone">關於程序</string>
+    <string name="settings_about_cicada">關於程序</string>
     <string name="settings_behavior_summary">設置程序行為</string>
     <string name="settings_category_links">鏈接</string>
     <string name="settings_library">媒體庫</string>

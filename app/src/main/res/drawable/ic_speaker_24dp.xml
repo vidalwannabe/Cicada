@@ -1,10 +1,5 @@
+<!-- SF Symbols: speaker.fill. Source and license in assets/licenses/Symbols.txt -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-  <path
-      android:fillColor="#FF000000"
-      android:pathData="M14.66,19.12c0.56,0 0.99,-0.41 0.99,-0.98V5.92c0,-0.56 -0.43,-1.03 -1.01,-1.03 -0.41,0 -0.68,0.17 -1.14,0.61l-3.34,3.11s-0.1,0.07 -0.16,0.07h-2.23c-1.17,0 -1.77,0.6 -1.77,1.86v2.94c0,1.25 0.6,1.86 1.77,1.86h2.23c0.06,0 0.12,0.02 0.16,0.06l3.34,3.17c0.42,0.39 0.75,0.55 1.16,0.55Z"
-      android:strokeWidth="0"/>
+    android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#FF000000" android:pathData="M21.1515,2.8484C20.4545,2.8484 19.9697,3.1515 19.197,3.8939L12.7424,9.9545C12.6364,10.0454 12.5152,10.0909 12.3636,10.0909L8.0152,10.0909C5.9697,10.0909 4.8485,11.2272 4.8485,13.409L4.8485,19.0454C4.8485,21.2424 5.9697,22.3636 8.0152,22.3636L12.3636,22.3636C12.5152,22.3636 12.6364,22.409 12.7424,22.4999L19.197,28.6211C19.8939,29.2878 20.4848,29.5757 21.1818,29.5757C22.1818,29.5757 22.8939,28.8636 22.8939,27.8787L22.8939,4.6363C22.8939,3.6515 22.1818,2.8484 21.1515,2.8484Z" />
 </vector>

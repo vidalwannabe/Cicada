@@ -11,7 +11,7 @@
     <string name="settings_player_options">Audio</string>
     <string name="settings_category_basic_info">Information basic</string>
     <string name="home_menu_about">A proposito de</string>
-    <string name="settings_about_gramophone">A proposito del application</string>
+    <string name="settings_about_cicada">A proposito del application</string>
     <string name="sort_by_add_date">Data de addition</string>
     <string name="sort_by_album">Album</string>
     <string name="dialog_album">Album</string>
@@ -105,8 +105,6 @@
     <string name="shuffle">Aleatori</string>
     <string name="no_lyric_found">Parolas de canto non trovate</string>
     <string name="equalizer_not_found">Equalisator non trovate!</string>
-    <string name="opensource_info">Sub licentia de codice aperte GPL-3.0
-\nCopyright © 2024 Akane Foundation</string>
     <string name="settings_default_progress_bar">Barra de progresso prededinite</string>
     <string name="check_for_updates">Verifica nostre canal pro actualisationes!</string>
     <string name="settings_default_progress_bar_summary">Activar le barra de progresso con stylo Material</string>
