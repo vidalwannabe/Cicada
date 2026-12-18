@@ -81,6 +81,6 @@ internal fun LibraryActions.PlaylistMenu(playlist: Store.Playlist, expanded: Boo
         MenuAction(text = { Text(stringResource(label)) }, icon = if (favorite) R.drawable.ic_star_filled else R.drawable.ic_star, onClick = {
             onDismiss()
             setPlaylistFavorite(playlist, !favorite)
-        })
+        }, showDivider = false)
     }
 }

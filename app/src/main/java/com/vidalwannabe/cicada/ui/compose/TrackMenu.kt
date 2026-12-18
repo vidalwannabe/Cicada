@@ -179,7 +179,8 @@ internal fun TrackMenu(
             MenuAction(
                 text = { Text(stringResource(R.string.menu_song_info)) }, icon = R.drawable.ic_info,
                 enabled = current != null,
-                onClick = { select(R.id.details) }
+                onClick = { select(R.id.details) },
+                showDivider = false
             )
         }
     }

@@ -83,12 +83,12 @@ internal fun LibraryActions.SelectionHost(enabled: Boolean, content: @Composable
         BackHandler(enabled && selection.active) { selection.close() }
         AnimatedVisibility(
             selection.active,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = inset),
+            Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut()
         ) {
             Surface(color = colorResource(R.color.contrast_colorBackgroundBottomNav)) {
-                Column {
+                Column(Modifier.padding(bottom = inset)) {
                     DividerLine()
                     SelectionActions(selection)
                 }
@@ -161,7 +161,7 @@ private fun LibraryActions.SelectionActions(selection: SongSelection) {
 internal fun SelectionMark(checked: Boolean, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     val fill by androidx.compose.animation.animateColorAsState(
-        if (checked) accent else MaterialTheme.colorScheme.surface, label = "Selection"
+        if (checked) accent else Color.Transparent, label = "Selection"
     )
     Box(modifier.size(23.dp).background(fill, CircleShape)
         .border(1.5.dp, if (checked) accent else MaterialTheme.colorScheme.onSurface.copy(.27f), CircleShape),

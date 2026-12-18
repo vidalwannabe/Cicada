@@ -278,10 +278,14 @@ private fun TrackHeader(
                 }
             }
         }) {
-            Text(item.mediaMetadata.title?.toString().orEmpty(), Modifier.basicMarquee(),
-                primary, 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.45).sp, maxLines = 1)
+            FadingMarqueeText(
+                item.mediaMetadata.title?.toString().orEmpty(),
+                color = primary, fontSize = 20.sp, lineHeight = 24.sp,
+                fontWeight = FontWeight.SemiBold, letterSpacing = (-.45).sp
+            )
             key(item.mediaId) {
                 val openArtist by rememberUpdatedState(artistAction)
+                val artistScroll = rememberScrollState()
                 val credits = remember(artists, unknownArtist) {
                     buildAnnotatedString {
                         if (artists.isEmpty()) append(unknownArtist)
@@ -297,7 +301,7 @@ private fun TrackHeader(
                         }
                     }
                 }
-                Text(credits, Modifier.clipToBounds().horizontalScroll(rememberScrollState()),
+                Text(credits, Modifier.fadingScrollEdges(artistScroll).clipToBounds().horizontalScroll(artistScroll),
                     secondary, 20.sp, lineHeight = 24.sp, letterSpacing = (-.45).sp, softWrap = false, maxLines = 1)
             }
         }

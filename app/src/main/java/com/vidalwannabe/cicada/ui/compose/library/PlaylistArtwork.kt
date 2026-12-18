@@ -111,7 +111,7 @@ internal fun LibraryActions.PlaylistCover(playlist: Store.Playlist?, modifier: M
                 } catch (_: ActivityNotFoundException) {
                     Toast.makeText(activity, R.string.playlist_picture_picker_unavailable, Toast.LENGTH_SHORT).show()
                 }
-            })
+            }, showDivider = false)
         }
     }
 }

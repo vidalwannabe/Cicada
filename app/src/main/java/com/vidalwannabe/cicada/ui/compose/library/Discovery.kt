@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.ui.graphics.graphicsLayer
 import com.vidalwannabe.cicada.ui.compose.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -271,8 +272,15 @@ private fun StationArtwork(station: Station, modifier: Modifier = Modifier) {
         }
         station.art?.let { Artwork(it, Modifier.matchParentSize(), fallback = R.drawable.ic_default_cover_artist) }
         if (station.mood == null) {
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.38f)))))
-            Icon(painterResource(R.drawable.ic_radio), null, Modifier.align(Alignment.BottomEnd).padding(10.dp).size(20.dp), tint = Color.White)
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                .55f to Color.Transparent, 1f to Color.Black.copy(.28f))))
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(8.dp).size(30.dp)
+                    .background(Color.Black.copy(.52f), CircleShape),
+                Alignment.Center
+            ) {
+                Icon(painterResource(R.drawable.ic_radio), null, Modifier.size(17.dp), tint = Color.White)
+            }
         }
     }
 }

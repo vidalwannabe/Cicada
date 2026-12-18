@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -240,15 +239,23 @@ internal fun PlayerHost(
             val backdrop = rememberBackdrop(item.cover())
             val playing = state.isPlaying
             if (opening || expanded || dragging) {
-                DisposableEffect(activity) {
-                    val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-                    val status = bars.isAppearanceLightStatusBars
-                    val navigation = bars.isAppearanceLightNavigationBars
-                    bars.isAppearanceLightStatusBars = false
-                    bars.isAppearanceLightNavigationBars = false
-                    onDispose {
-                        bars.isAppearanceLightStatusBars = status
-                        bars.isAppearanceLightNavigationBars = navigation
+                val overrides = LocalSystemBarOverrides.current
+                if (overrides != null) {
+                    DisposableEffect(overrides) {
+                        overrides.playerDark = true
+                        onDispose { overrides.playerDark = false }
+                    }
+                } else {
+                    DisposableEffect(activity) {
+                        val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                        val status = bars.isAppearanceLightStatusBars
+                        val navigation = bars.isAppearanceLightNavigationBars
+                        bars.isAppearanceLightStatusBars = false
+                        bars.isAppearanceLightNavigationBars = false
+                        onDispose {
+                            bars.isAppearanceLightStatusBars = status
+                            bars.isAppearanceLightNavigationBars = navigation
+                        }
                     }
                 }
                 FullPlayer(
@@ -341,9 +348,11 @@ private fun MiniPlayer(
                 .onGloballyPositioned(onCover).graphicsLayer { alpha = if (hiddenCover) 0f else 1f }
                 .shadow(if (item == null) 0.dp else 3.dp, artShape)
                 .border(.5.dp, colorResource(R.color.contrast_colorOutline), artShape))
-            Text(item?.mediaMetadata?.title?.toString() ?: stringResource(R.string.not_playing),
-                Modifier.weight(1f).padding(start = 12.dp, end = 7.dp).basicMarquee(),
-                color, style = musicTypography.labelLarge, fontSize = 16.sp, maxLines = 1)
+            FadingMarqueeText(
+                item?.mediaMetadata?.title?.toString() ?: stringResource(R.string.not_playing),
+                Modifier.weight(1f).padding(start = 12.dp, end = 7.dp),
+                color = color, style = musicTypography.labelLarge, fontSize = 16.sp
+            )
             PlayerButton(if (playing) R.drawable.ic_apple_pause else R.drawable.ic_apple_play,
                 if (playing) R.string.player_pause else R.string.player_play, 25.dp,
                 tint = color, enabled = canPlay, onClick = toggle)

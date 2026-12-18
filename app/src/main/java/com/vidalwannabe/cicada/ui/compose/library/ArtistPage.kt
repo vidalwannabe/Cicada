@@ -96,6 +96,13 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
     val circle by animateColorAsState(if (collapsed) colorResource(R.color.music_control)
         else Color.Black.copy(.32f), label = "Artist button surface")
     val selection = LocalSongSelection.current
+    val darkStatus = !collapsed && !selection.active
+    LocalSystemBarOverrides.current?.let { overrides ->
+        DisposableEffect(overrides, darkStatus) {
+            overrides.artistDarkStatus = darkStatus
+            onDispose { overrides.artistDarkStatus = false }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().aboutFooter(list), state = list, contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
             item("portrait") {
@@ -183,7 +190,7 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                         MenuAction({ Text(stringResource(R.string.play_next)) }, {
                             menu = false
                             playback.enqueueNext(songs)
-                        }, songs.isNotEmpty(), R.drawable.ic_playlist_play)
+                        }, songs.isNotEmpty(), R.drawable.ic_playlist_play, showDivider = false)
                     }
                 }
             }

@@ -60,6 +60,7 @@ import com.vidalwannabe.cicada.logic.hasScopedStorageWithMediaTypes
 import com.vidalwannabe.cicada.logic.utils.LocalLyrics
 import com.vidalwannabe.cicada.ui.MainActivity
 import com.vidalwannabe.cicada.ui.compose.library.PageMargin
+import com.vidalwannabe.cicada.ui.compose.library.SelectionMark
 import kotlin.math.roundToInt
 
 private enum class SettingsPage(@StringRes val title: Int) {
@@ -298,7 +299,7 @@ private fun ThemeSetting(prefs: SharedPreferences) {
                         "2" -> AppCompatDelegate.MODE_NIGHT_NO
                         else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
                     })
-                })
+                }, showDivider = index < names.lastIndex)
             }
         }
     }
@@ -447,8 +448,7 @@ private fun BlacklistSettings(activity: MainActivity, prefs: SharedPreferences, 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    if (checked) Icon(painterResource(R.drawable.ic_check_mark), null,
-                        Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
+                    SelectionMark(checked)
                 }
                 val folder = java.io.File(path)
                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {

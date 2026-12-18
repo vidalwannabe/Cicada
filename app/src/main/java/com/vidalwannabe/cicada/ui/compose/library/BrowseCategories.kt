@@ -26,6 +26,33 @@ private val colors = listOf(0xFF099F97, 0xFF738DEB, 0xFFDC8936, 0xFFE96B8C, 0xFF
 
 private data class Category(val label: String, val route: Route, val art: Cover?, val icon: Int)
 
+internal data class GenreArtCandidate<T>(val artistKey: String?, val coverKey: String, val art: T)
+
+internal fun <T> selectUniqueGenreArt(
+    genres: List<List<GenreArtCandidate<T>>>,
+    initialUsed: Set<String> = emptySet()
+): List<T?> {
+    val used = initialUsed.toMutableSet()
+    return genres.map { candidates ->
+        if (candidates.isEmpty()) return@map null
+        val artistCounts = HashMap<String, Int>()
+        candidates.forEach { candidate ->
+            candidate.artistKey?.let { key -> artistCounts[key] = (artistCounts[key] ?: 0) + 1 }
+        }
+        val ranked = candidates.withIndex().sortedWith(
+            compareByDescending<IndexedValue<GenreArtCandidate<T>>> {
+                it.value.artistKey?.let(artistCounts::get) ?: 0
+            }.thenBy { it.index }
+        ).map { it.value }
+        val chosen = ranked.firstOrNull { it.artistKey != null && "a:${it.artistKey}" !in used }
+            ?: ranked.firstOrNull { "c:${it.coverKey}" !in used }
+            ?: candidates.first()
+        chosen.artistKey?.let { used += "a:$it" }
+        used += "c:${chosen.coverKey}"
+        chosen.art
+    }
+}
+
 private val themes = mapOf(
     Page.GENRES to R.drawable.browse_genres,
     Page.MOODS to R.drawable.browse_moods,
@@ -43,11 +70,20 @@ internal fun LibraryActions.BrowseCategories() {
     val portraits = if (online) library.index.artists else emptyMap()
     val groups by produceState<List<Category>>(emptyList(), genres, portraits) {
         value = withContext(Dispatchers.Default) {
-            genres.filter { !it.title.isNullOrBlank() }.sortedByDescending { it.songList.size }.map { genre ->
-                val track = genre.songList.firstOrNull()
-                val artist = track?.mediaMetadata?.artist?.toString()?.lowercase()
-                Category(genre.title.orEmpty(), genre.route(),
-                    portraits[artist]?.portrait() ?: track?.cover(), R.drawable.ic_genres)
+            val ordered = genres.filter { !it.title.isNullOrBlank() }.sortedByDescending { it.songList.size }
+            val candidates = ordered.map { genre ->
+                genre.songList.map { track ->
+                    val artist = track.mediaMetadata.artist?.toString()?.trim()?.lowercase()
+                        ?.takeIf { it.isNotEmpty() && it != "<unknown>" }
+                    val coverKey = track.mediaMetadata.albumTitle?.toString()?.trim()?.lowercase()
+                        ?.takeIf { it.isNotEmpty() } ?: track.mediaId
+                    val art = artist?.let { portraits[it]?.portrait() } ?: track.cover()
+                    GenreArtCandidate(artist, coverKey, art)
+                }
+            }
+            val selected = selectUniqueGenreArt(candidates)
+            ordered.mapIndexed { index, genre ->
+                Category(genre.title.orEmpty(), genre.route(), selected[index], R.drawable.ic_genres)
             }
         }
     }

@@ -259,12 +259,12 @@ private fun GeneralMenu(
                 } catch (_: ActivityNotFoundException) {
                     Toast.makeText(activity, R.string.equalizer_not_found, Toast.LENGTH_LONG).show()
                 }
-            })
+            }, showDivider = false)
             DividerLine()
             MenuAction({ Text(stringResource(R.string.home_menu_settings)) }, icon = R.drawable.ic_settings, onClick = {
                 expanded = false
                 onSettings()
-            })
+            }, showDivider = false)
         }
     }
 }

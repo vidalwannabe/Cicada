@@ -64,7 +64,7 @@ internal fun LibraryActions.Collection(recent: List<Store.Album>, active: Boolea
                     MenuAction({ Text(stringResource(R.string.library_edit_title)) }, {
                         menu = false
                         editing = true
-                    }, icon = R.drawable.ic_edit)
+                    }, icon = R.drawable.ic_edit, showDivider = false)
                 }
             }
             general()

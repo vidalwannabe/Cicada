@@ -57,7 +57,7 @@ internal fun LibraryActions.SmartPage(route: Route, back: () -> Unit) {
                         MusicIconButton(R.drawable.ic_ellipsis, R.string.library_more) { menu = true }
                         CicadaMenu(menu, { menu = false }) {
                             MenuAction({ Text(stringResource(R.string.library_edit)) }, { menu = false; editor = playlist.name })
-                            MenuAction({ Text(stringResource(R.string.delete)) }, { menu = false; deleting = playlist.name })
+                            MenuAction({ Text(stringResource(R.string.delete)) }, { menu = false; deleting = playlist.name }, showDivider = false)
                         }
                     }
                 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.ui.MainActivity
 import com.vidalwannabe.cicada.ui.compose.library.LibraryHost
@@ -39,6 +40,13 @@ import com.vidalwannabe.cicada.ui.compose.library.LibraryData
 import com.vidalwannabe.cicada.ui.compose.library.homeFeed
 import com.vidalwannabe.cicada.ui.compose.library.LocalPlayerInset
 import com.vidalwannabe.cicada.ui.compose.player.PlayerHost
+
+internal class SystemBarOverrides {
+    var playerDark by mutableStateOf(false)
+    var artistDarkStatus by mutableStateOf(false)
+}
+
+internal val LocalSystemBarOverrides = staticCompositionLocalOf<SystemBarOverrides?> { null }
 
 @Composable
 internal fun CicadaTheme(content: @Composable () -> Unit) {
@@ -99,8 +107,26 @@ internal fun CicadaApp(activity: MainActivity) = CicadaTheme {
     val prefs = remember(activity) { activity.appPreferences() }
     val online by preferenceValue(prefs, ONLINE_METADATA) { prefs.getBoolean(ONLINE_METADATA, true) }
     val backdrop = rememberGraphicsLayer()
+    val systemBars = remember { SystemBarOverrides() }
+    val darkTheme = isSystemInDarkTheme()
+    val lightStatus = when {
+        settings -> !darkTheme
+        systemBars.playerDark -> false
+        systemBars.artistDarkStatus -> false
+        else -> !darkTheme
+    }
+    val lightNav = when {
+        settings -> !darkTheme
+        systemBars.playerDark -> false
+        else -> !darkTheme
+    }
+    LaunchedEffect(activity, lightStatus, lightNav) {
+        val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        bars.isAppearanceLightStatusBars = lightStatus
+        bars.isAppearanceLightNavigationBars = lightNav
+    }
     CompositionLocalProvider(LocalTrackMenu provides menu, LocalCatalogEnabled provides online,
-        LocalBackdrop provides backdrop) {
+        LocalBackdrop provides backdrop, LocalSystemBarOverrides provides systemBars) {
         Box(Modifier.fillMaxSize()) {
             PlayerHost(
                 activity = activity,

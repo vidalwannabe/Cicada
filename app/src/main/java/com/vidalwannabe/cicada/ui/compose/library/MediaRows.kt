@@ -105,7 +105,7 @@ internal fun LibraryActions.GroupRow(
                 MenuAction(text = { Text(stringResource(R.string.play_next)) }, icon = R.drawable.ic_playlist_play, enabled = item.songList.isNotEmpty(), onClick = {
                     expanded = false
                     playback.enqueueNext(item.songList)
-                })
+                }, showDivider = false)
             }
         }
     }
@@ -288,11 +288,12 @@ internal fun GridCard(
 
 @Composable
 internal fun CardCaption(title: String, subtitle: String, favorite: Boolean = false) {
-    Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, Modifier.weight(1f, fill = false), fontSize = 14.sp, lineHeight = 17.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (favorite) Icon(painterResource(R.drawable.ic_star_filled), null,
-            Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Modifier.size(13.dp), tint = MaterialTheme.colorScheme.primary)
     }
     Text(subtitle, fontSize = 14.sp, lineHeight = 17.sp, maxLines = 1,
         color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = TextOverflow.Ellipsis)

@@ -64,7 +64,8 @@ internal fun MenuAction(
     onClick: () -> Unit,
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
-    checked: Boolean? = null
+    checked: Boolean? = null,
+    showDivider: Boolean = true
 ) {
     Row(Modifier.fillMaxWidth().semantics { if (checked != null) selected = checked }
         .musicTap(enabled, scale = .984f, onClick = onClick)
@@ -83,5 +84,7 @@ internal fun MenuAction(
         if (icon != null) Icon(painterResource(icon), null, Modifier.padding(start = 12.dp).size(22.dp),
             tint = MaterialTheme.colorScheme.onSurface)
     }
-    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = .5.dp, color = colorResource(R.color.music_separator))
+    if (showDivider) {
+        HorizontalDivider(Modifier.padding(start = 16.dp), thickness = .5.dp, color = colorResource(R.color.music_separator))
+    }
 }

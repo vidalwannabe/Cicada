@@ -364,26 +364,32 @@ private fun LibrarySortMenu(
         }
         CicadaMenu(expanded, onDismissRequest = { expanded = false }) {
             if (layouts) {
-                layoutLabels.forEach { (value, label) ->
-                    Choice(label, value == layout) { onLayout(value); expanded = false }
+                layoutLabels.entries.forEachIndexed { index, (value, label) ->
+                    Choice(label, value == layout, showDivider = index < layoutLabels.size - 1) {
+                        onLayout(value); expanded = false
+                    }
                 }
             } else {
+                val showLayout = layout != Layout.ARTIST_LIST
                 if (onAlbumArtist != null) {
                     Choice(R.string.album_artist, albumArtist) { onAlbumArtist(!albumArtist); expanded = false }
                 }
-                orders.forEach { (value, label) ->
-                    Choice(label, value == order) { onOrder(value); expanded = false }
+                orders.entries.forEachIndexed { index, (value, label) ->
+                    Choice(label, value == order, showDivider = showLayout || index < orders.size - 1) {
+                        onOrder(value); expanded = false
+                    }
                 }
-                if (layout != Layout.ARTIST_LIST) MenuAction(
-                    text = { Text(stringResource(R.string.layout)) }, icon = R.drawable.ic_layout_type, onClick = { layouts = true })
+                if (showLayout) MenuAction(
+                    text = { Text(stringResource(R.string.layout)) }, icon = R.drawable.ic_layout_type,
+                    onClick = { layouts = true }, showDivider = false)
             }
         }
     }
 }
 
 @Composable
-private fun Choice(label: Int, checked: Boolean, onClick: () -> Unit) {
-    MenuAction(text = { Text(stringResource(label)) }, onClick = onClick, checked = checked)
+private fun Choice(label: Int, checked: Boolean, showDivider: Boolean = true, onClick: () -> Unit) {
+    MenuAction(text = { Text(stringResource(label)) }, onClick = onClick, checked = checked, showDivider = showDivider)
 }
 
 private class GroupSortHelper(withArtist: Boolean) : Sorter.Helper<Store.Item>(
