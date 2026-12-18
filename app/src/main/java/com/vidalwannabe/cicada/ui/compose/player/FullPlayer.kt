@@ -68,11 +68,11 @@ internal fun FullPlayer(
     }
     var timerPicker by rememberSaveable { mutableStateOf<Int?>(null) }
     timerPicker?.let { TimerDialog(player, it) { timerPicker = null } }
-    var lastTouch by remember { mutableIntStateOf(0) }
+    var touching by remember { mutableStateOf(false) }
     var hideControls by remember { mutableStateOf(false) }
-    LaunchedEffect(lastTouch, panel, scrub, playing, session.lyrics, timerPicker) {
+    LaunchedEffect(touching, panel, scrub, playing, session.lyrics, timerPicker, item.mediaId) {
         hideControls = false
-        if (panel == Panel.Lyrics && !scrub && playing && activity.resources.configuration.orientation !=
+        if (panel == Panel.Lyrics && !touching && !scrub && playing && activity.resources.configuration.orientation !=
             android.content.res.Configuration.ORIENTATION_LANDSCAPE && session.lyrics.isNotEmpty() && timerPicker == null) {
             delay(5_000)
             hideControls = true
@@ -102,10 +102,10 @@ internal fun FullPlayer(
                 while (true) {
                     // A tap that restores the controls must not also seek to a lyric.
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.changes.any { it.pressed && !it.previousPressed }) {
-                        if (hideControls) event.changes.forEach { it.consume() }
-                        lastTouch++
+                    if (hideControls && event.changes.any { it.pressed && !it.previousPressed }) {
+                        event.changes.forEach { it.consume() }
                     }
+                    touching = event.changes.any { it.pressed }
                 }
             }
         }
@@ -133,10 +133,18 @@ internal fun FullPlayer(
             val stage: @Composable () -> Unit = {
                 PlayerStage(item, panel, playing, compact, shrink, floatingArtwork, onArtworkFrame,
                     restore = { setPanel(Panel.Album) },
-                    header = { fraction -> TrackHeader(activity, item, trackAction, artistAction, fraction) }
+                    header = { fraction ->
+                        Crossfade(item, animationSpec = tween(180), label = "Track credits") { song ->
+                            TrackHeader(activity, song, trackAction, artistAction, fraction)
+                        }
+                    }
                 ) { current ->
                     if (current == Panel.Queue) {
-                        Queue(activity.libraryViewModel, player, onRemoved, session.timer > 0) { session.details.openTimer { timerPicker = it } }
+                        CompositionLocalProvider(LocalPlaybackActive provides playing) {
+                            Queue(activity.libraryViewModel, player, onRemoved, session.timer > 0) {
+                                session.details.openTimer { timerPicker = it }
+                            }
+                        }
                     } else {
                         Lyrics(player, session.lyrics, playing)
                     }
@@ -178,8 +186,10 @@ private fun PlayerStage(
     }, spring(dampingRatio = .77f, stiffness = 165f), label = "Artwork breathing")
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val side = if (compact) 24.dp else 32.dp
-        val small = if (compact) 49.dp else 72.dp
-        val bottom = if (compact) 62.dp else 81.dp
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val headerHeight = with(density) { maxOf(54.dp, 48.sp.toDp() + 4.dp) }
+        val small = maxOf(if (compact) 49.dp else 72.dp, with(density) { 38.sp.toDp() + 2.dp })
+        val bottom = maxOf(if (compact) 68.dp else 86.dp, headerHeight + 12.dp)
         val large = minOf(maxWidth - 48.dp, maxHeight - bottom, 550.dp).coerceAtLeast(1.dp)
         val width = lerp(large, small, progress)
         val x = lerp((maxWidth - large) / 2, side, progress)
@@ -208,7 +218,6 @@ private fun PlayerStage(
                     R.string.dialog_album else R.string.player_tap_cover))
             }
         }
-        val headerHeight = if (compact) 54.dp else 60.dp
         val headerY = lerp(maxHeight - bottom / 2 - headerHeight / 2, (small - headerHeight) / 2, progress)
         Box(Modifier.fillMaxWidth().offset(y = headerY).height(headerHeight)
             .padding(start = side + (small + 12.dp) * progress, end = side - 7.dp), Alignment.CenterStart) {
@@ -232,7 +241,7 @@ private fun TrackHeader(
     val id = item.mediaId.toLongOrNull()
     val saved = remember(playlists, id) { id != null && DatabaseUtils.isFavourite(id, library) }
     var favorite by remember(id, saved) { mutableStateOf(saved) }
-    val textSize = lerp(20f, 15f, fraction).sp
+    val textSize = lerp(20f, 16f, fraction).sp
     val textLine = lerp(24f, 19f, fraction).sp
     Row(
         Modifier.fillMaxWidth(),

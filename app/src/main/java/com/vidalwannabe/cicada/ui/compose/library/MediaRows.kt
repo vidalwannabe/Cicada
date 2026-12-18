@@ -221,7 +221,7 @@ private fun MediaRow(
             }
             if (number != null) {
                 Box(Modifier.width(28.dp).padding(end = 6.dp), Alignment.Center) {
-                    if (current) Icon(painterResource(R.drawable.ic_equalizer), null, Modifier.size(20.dp), tint)
+                    if (current) PlaybackIndicator(Modifier.size(20.dp), tint)
                     else Text(number, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = musicTypography.bodyMedium, textAlign = TextAlign.Center)
                 }
@@ -231,7 +231,7 @@ private fun MediaRow(
                     Artwork(artwork, Modifier.fillMaxSize(), fallback = fallback)
                     if (current) {
                         Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color.Black.copy(.42f)))
-                        Icon(painterResource(R.drawable.ic_equalizer), null, Modifier.size(24.dp),
+                        PlaybackIndicator(Modifier.size(24.dp),
                             androidx.compose.ui.graphics.Color.White)
                     }
                 }

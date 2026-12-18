@@ -189,12 +189,18 @@ internal fun PlayerHost(
             val scale = if (hasPlayer) 1f - progress() * .05f else 1f
             scaleX = scale
             scaleY = scale
+            // Keep library state mounted, but skip drawing behind the opaque player.
+            alpha = if (hasPlayer && progress() >= 1f) 0f else 1f
         }) {
-            content(PaddingValues(0.dp), if (visible) bar + mini else 0.dp, visible && !playerHandlesBack)
+            CompositionLocalProvider(LocalPlaybackActive provides (hasPlayer && state.isPlaying && !expanded)) {
+                content(PaddingValues(0.dp), if (visible) bar + mini else 0.dp, visible && !playerHandlesBack)
+            }
         }
         if (visible) {
             Box(Modifier.align(Alignment.BottomCenter).graphicsLayer {
-                translationY = if (hasPlayer) (bar.toPx() * progress() * 4f) else 0f
+                val slide = if (hasPlayer) progress() else 0f
+                translationY = bar.toPx() * slide * 4f
+                alpha = if (slide >= 1f) 0f else 1f
             }) {
                 NavigationGlass(Modifier.align(Alignment.BottomCenter).height(bar + mini + 42.dp))
                 Box(Modifier.align(Alignment.BottomCenter)) { bottomBar() }

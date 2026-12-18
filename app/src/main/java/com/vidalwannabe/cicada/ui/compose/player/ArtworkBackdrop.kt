@@ -3,6 +3,7 @@ package com.vidalwannabe.cicada.ui.compose.player
 import coil3.BitmapImage
 import coil3.imageLoader
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithCache
 import com.vidalwannabe.cicada.ui.compose.Cover
 import com.vidalwannabe.cicada.ui.compose.request
 import com.vidalwannabe.cicada.ui.compose.LocalCatalogEnabled
@@ -50,13 +51,14 @@ internal fun ArtworkBackdrop(art: BlendArtwork?, playing: Boolean, shallow: Bool
             frame = (frame + 1) % 36_000
         }
     }
-    val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
+    // The source is a 60px sample. Cap the blur buffer in pixels on high-density displays.
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 120.toDp() }
+    val radius = 120f * .22f
     val effect = remember(radius) { BlurEffect(radius, radius, TileMode.Mirror) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.linearGradient(
         listOf(Color(0xFF5B5158), Color(0xFF333136), Color(0xFF2A292D)))), contentAlignment = Alignment.Center) {
-        // Match the 100dp render target of the original player. Only the small layer is blurred.
-        val scale = maxOf(maxHeight, maxWidth) / 100.dp
-        Crossfade(art, Modifier.size(100.dp).graphicsLayer {
+        val scale = maxOf(maxHeight, maxWidth) / edge
+        Crossfade(art, Modifier.size(edge).graphicsLayer {
             scaleX = scale
             scaleY = scale
             renderEffect = effect
@@ -66,18 +68,24 @@ internal fun ArtworkBackdrop(art: BlendArtwork?, playing: Boolean, shallow: Bool
                     Image(image.background.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = -.18f * frame }) {
                         Image(image.topLeft.asImageBitmap(), null,
-                            Modifier.size(50.dp).graphicsLayer { rotationZ = .25f * frame }, contentScale = ContentScale.Crop)
+                            Modifier.size(edge / 2).graphicsLayer { rotationZ = .25f * frame }, contentScale = ContentScale.Crop)
                         Image(image.bottomRight.asImageBitmap(), null,
-                            Modifier.align(Alignment.BottomEnd).size(50.dp).graphicsLayer { rotationZ = .13f * frame },
+                            Modifier.align(Alignment.BottomEnd).size(edge / 2).graphicsLayer { rotationZ = .13f * frame },
                             contentScale = ContentScale.Crop)
                     }
                 }
             }
         }
-        Box(Modifier.fillMaxSize().background(Color(0xFF96919B).copy(.13f)))
         // Keep text legible on white artwork, especially the small labels near the bottom.
-        val shade by animateFloatAsState(if (shallow) .41f else .29f, tween(300), label = "Contrast")
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            listOf(Color.Black.copy(shade), Color.Black.copy(shade + .055f), Color(0xFF080509).copy(shade + .27f)))))
+        val shade by animateFloatAsState(if (shallow) .46f else .31f, tween(300), label = "Contrast")
+        Box(Modifier.fillMaxSize().drawWithCache {
+            val gradient = Brush.verticalGradient(
+                0f to Color.Black.copy(shade),
+                .42f to Color.Black.copy(shade - .025f),
+                .65f to Color.Black.copy(shade + .13f),
+                1f to Color(0xFF080509).copy(shade + .28f)
+            )
+            onDrawBehind { drawRect(gradient) }
+        })
     }
 }

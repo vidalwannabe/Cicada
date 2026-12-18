@@ -270,7 +270,7 @@ private fun QueueToggle(
     val view = LocalView.current
     val tint by animateColorAsState(if (checked) primary.copy(.67f) else primary.copy(.13f),
         label = "Queue option")
-    Box(modifier.height(39.dp).clip(RoundedCornerShape(9.dp)).background(tint)
+    Box(modifier.height(44.dp).clip(RoundedCornerShape(9.dp)).background(tint)
         .semantics { selected = checked }.musicTap(enabled) {
             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
             onToggle(!checked)
@@ -295,8 +295,7 @@ private fun QueueRow(
             Artwork(item.cover(), Modifier.fillMaxSize())
             if (current) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(.42f)))
-                Icon(painterResource(R.drawable.ic_equalizer), stringResource(R.string.player_playing_now),
-                    Modifier.size(24.dp), Color.White)
+                PlaybackIndicator(Modifier.size(24.dp), Color.White)
             }
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 10.dp)) {

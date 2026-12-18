@@ -32,7 +32,7 @@ import com.vidalwannabe.cicada.ui.MainActivity
 import com.vidalwannabe.cicada.ui.compose.musicTap
 
 internal val primary = Color.White
-internal val secondary = Color.White.copy(alpha = .66f)
+internal val secondary = Color.White.copy(alpha = .76f)
 
 @Composable
 internal fun PlayerButton(
@@ -124,9 +124,9 @@ private fun ModeBadge(player: MediaController, timerOn: Boolean, modifier: Modif
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    symbol?.let {
-        Icon(painterResource(it), null, modifier.background(Color.Black.copy(.24f), CircleShape)
-            .size(20.dp).padding(3.dp), primary)
+    Crossfade(symbol, modifier.size(20.dp), tween(160), label = "Playback mode") { icon ->
+        if (icon != null) Icon(painterResource(icon), null, Modifier.fillMaxSize()
+            .background(Color.Black.copy(.24f), CircleShape).padding(3.dp), primary)
     }
 }
 

@@ -6,7 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -99,13 +101,23 @@ internal fun Progress(player: MediaController, item: MediaItem, playing: Boolean
                 onScrub(false)
             }
         )
-        Box(Modifier.fillMaxWidth().height(17.dp)) {
-            val labelColor = if (preview != null) primary else secondary
-            val style = musicTypography.labelMedium.copy(fontSize = 12.sp, fontFeatureSettings = "tnum")
-            Text(progress?.elapsed ?: "0:00", Modifier.align(Alignment.CenterStart), labelColor, style = style)
-            if (quality != null) Box(Modifier.align(Alignment.Center)) { QualityBadge(quality, labelColor) }
-            Text(progress?.remaining ?: "-0:00", Modifier.align(Alignment.CenterEnd), labelColor, style = style)
+        val elapsed = remember(progress?.position?.div(1000)) { progress?.elapsed ?: "0:00" }
+        val remaining = remember(progress?.let { (it.duration - it.position) / 1000 }) {
+            progress?.remaining ?: "-0:00"
         }
+        ProgressLabels(elapsed, remaining, quality, preview != null)
+    }
+}
+
+@Composable
+private fun ProgressLabels(elapsed: String, remaining: String, quality: Quality?, scrubbing: Boolean) {
+    val color by animateColorAsState(if (scrubbing) primary else secondary, tween(130), label = "Time contrast")
+    val style = remember { musicTypography.labelMedium.copy(fontSize = 12.sp, fontFeatureSettings = "tnum") }
+    Row(Modifier.fillMaxWidth().heightIn(min = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(elapsed, Modifier.weight(1f), color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (quality != null) QualityBadge(quality, color)
+        Text(remaining, Modifier.weight(1f), color, style = style, maxLines = 1,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -121,7 +133,7 @@ internal fun PlayerSlider(
     val pressed by interactions.collectIsPressedAsState()
     val adjusting = dragging || pressed
     val opacity by animateFloatAsState(if (adjusting) 1f else .68f, tween(130), label = "Slider tint")
-    val thickness by animateDpAsState(if (adjusting) 12.dp else 6.dp, tween(140), label = "Track height")
+    val thickness by animateFloatAsState(if (adjusting) 12f else 6f, tween(140), label = "Track height")
     Slider(
         interactionSource = interactions,
         value = value.coerceIn(0f, maximum),
@@ -132,15 +144,17 @@ internal fun PlayerSlider(
         valueRange = 0f..maximum,
         thumb = {},
         track = { state ->
-            Canvas(Modifier.fillMaxWidth().height(thickness)) {
+            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                val height = thickness.dp.toPx()
+                val top = (size.height - height) / 2f
                 val fraction = (state.value / maximum).coerceIn(0f, 1f)
-                val radius = CornerRadius(size.height / 2f)
-                drawRoundRect(secondary.copy(alpha = .26f), cornerRadius = radius)
+                val radius = CornerRadius(height / 2f)
+                drawRoundRect(secondary.copy(alpha = .26f), Offset(0f, top), Size(size.width, height), radius)
                 if (fraction > 0) {
                     val width = size.width * fraction
                     val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
-                    drawRoundRect(primary.copy(alpha = opacity), topLeft = androidx.compose.ui.geometry.Offset(left, 0f),
-                        size = Size(width, size.height), cornerRadius = radius)
+                    drawRoundRect(primary.copy(alpha = opacity), topLeft = Offset(left, top),
+                        size = Size(width, height), cornerRadius = radius)
                 }
             }
         }
