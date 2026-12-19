@@ -1,6 +1,8 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
-import androidx.compose.foundation.Canvas
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,8 +18,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +34,7 @@ import com.vidalwannabe.cicada.ui.compose.Artwork
 import com.vidalwannabe.cicada.ui.compose.musicTap
 import com.vidalwannabe.cicada.ui.compose.coverModel
 
-internal data class PersonalMix<T>(val title: Int, val tracks: List<T>, val base: Color, val glow: Color)
+internal data class PersonalMix<T>(val title: Int, val tracks: List<T>, val base: Color, @DrawableRes val artwork: Int)
 
 internal fun personalMixes(feed: HomeFeed): List<PersonalMix<MediaItem>> {
     val ranked = feed.recommendations.mixes
@@ -50,19 +50,19 @@ internal fun <T> personalMixes(
     rotation: List<T>, favorites: List<T>, newMusic: List<T>,
     playlists: Map<String, List<T>>, ranked: Map<Mix, List<T>> = emptyMap()
 ) = listOf(
-    PersonalMix(R.string.mix_rotation, rotation, Color(0xffdf3800), Color(0xffffd332)),
-    PersonalMix(R.string.mix_favorites, favorites, Color(0xff5922d6), Color(0xffed52fa)),
-    PersonalMix(R.string.mix_new, newMusic, Color(0xffbd104b), Color(0xffff8053)),
-    PersonalMix(R.string.mix_discover, ranked[Mix.DISCOVERY].orEmpty(), Color(0xff0564bc), Color(0xff23dad2)),
-    PersonalMix(R.string.mix_deep_cuts, ranked[Mix.DEEP_CUTS].orEmpty(), Color(0xff2e1860), Color(0xfff15694)),
-    PersonalMix(R.string.mix_chill, ranked[Mix.CHILL].orEmpty(), Color(0xff067d84), Color(0xff7ae1ae)),
-    PersonalMix(R.string.mix_energy, ranked[Mix.ENERGY].orEmpty(), Color(0xffd53513), Color(0xffff9b1b)),
-    PersonalMix(R.string.mix_throwback, ranked[Mix.THROWBACK].orEmpty(), Color(0xffae2443), Color(0xfffa9679)),
-    PersonalMix(R.string.mix_morning, ranked[Mix.MORNING].orEmpty(), Color(0xffa34716), Color(0xffffc65a)),
-    PersonalMix(R.string.mix_late_night, ranked[Mix.LATE_NIGHT].orEmpty(), Color(0xff241553), Color(0xff5964f2)),
-    PersonalMix(R.string.lb_daily, playlists["daily-jams"].orEmpty(), Color(0xffdf3800), Color(0xffffd332)),
-    PersonalMix(R.string.lb_weekly, playlists["weekly-jams"].orEmpty(), Color(0xff5922d6), Color(0xffed52fa)),
-    PersonalMix(R.string.lb_explore, playlists["weekly-exploration"].orEmpty(), Color(0xff034592), Color(0xff13e3bf))
+    PersonalMix(R.string.mix_rotation, rotation, Color(0xffcf5d0a), R.drawable.mix_rotation),
+    PersonalMix(R.string.mix_favorites, favorites, Color(0xff5922d6), R.drawable.mix_favorites),
+    PersonalMix(R.string.mix_new, newMusic, Color(0xffbd104b), R.drawable.mix_new),
+    PersonalMix(R.string.mix_discover, ranked[Mix.DISCOVERY].orEmpty(), Color(0xff0564bc), R.drawable.mix_discover),
+    PersonalMix(R.string.mix_deep_cuts, ranked[Mix.DEEP_CUTS].orEmpty(), Color(0xff2e1860), R.drawable.mix_deep_cuts),
+    PersonalMix(R.string.mix_chill, ranked[Mix.CHILL].orEmpty(), Color(0xff268892), R.drawable.mix_chill),
+    PersonalMix(R.string.mix_energy, ranked[Mix.ENERGY].orEmpty(), Color(0xffd53513), R.drawable.mix_energy),
+    PersonalMix(R.string.mix_throwback, ranked[Mix.THROWBACK].orEmpty(), Color(0xffae2443), R.drawable.mix_throwback),
+    PersonalMix(R.string.mix_morning, ranked[Mix.MORNING].orEmpty(), Color(0xffbe601b), R.drawable.mix_morning),
+    PersonalMix(R.string.mix_late_night, ranked[Mix.LATE_NIGHT].orEmpty(), Color(0xff241553), R.drawable.mix_late_night),
+    PersonalMix(R.string.lb_daily, playlists["daily-jams"].orEmpty(), Color(0xffcf5d0a), R.drawable.mix_daily),
+    PersonalMix(R.string.lb_weekly, playlists["weekly-jams"].orEmpty(), Color(0xff5922d6), R.drawable.mix_weekly),
+    PersonalMix(R.string.lb_explore, playlists["weekly-exploration"].orEmpty(), Color(0xff034592), R.drawable.mix_explore)
 ).filter { it.tracks.isNotEmpty() }
 
 @Composable
@@ -111,28 +111,23 @@ internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
     val artists = remember(mix.tracks) {
         mix.tracks.asSequence().mapNotNull { it.mediaMetadata.artist?.toString() }.distinct().take(6).joinToString(", ")
     }
-    val typeSize = with(LocalDensity.current) { (width * .14f).toSp() }
+    val title = stringResource(mix.title)
+    val typeSize = with(LocalDensity.current) { (width * (if (title.length > 16) .127f else .14f)).toSp() }
     Column(Modifier.width(width).clip(RoundedCornerShape(12.dp)).background(mix.base)
         .musicTap { playback.playAll(mix.tracks, shuffle = false) }) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-            Canvas(Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                for (i in 0..3) {
-                    val center = Offset(w * (i % 2), h * (i * .32f - .06f))
-                    drawRect(Brush.radialGradient(
-                        0f to mix.base, .45f to mix.glow, .7f to mix.glow.copy(.48f),
-                        1f to Color.Transparent, center = center, radius = w * .76f
-                    ))
-                }
-            }
+            Image(painterResource(mix.artwork), null, Modifier.matchParentSize())
             Column(Modifier.padding(width * .09f)) {
                 Text(stringResource(R.string.app_name), color = Color.White, fontWeight = FontWeight.SemiBold,
                     fontSize = typeSize * .5f, lineHeight = typeSize * .6f)
-                Text(stringResource(mix.title), Modifier.padding(top = width * .065f),
-                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = typeSize,
-                    lineHeight = typeSize, letterSpacing = typeSize * -.03f, maxLines = 4,
-                    overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(width * .065f))
+                val prefix = listOf("Mix de ", "Mix da ", "Mix ").firstOrNull { title.startsWith(it) }
+                val suffix = if (title.endsWith(" Mix")) " Mix" else ""
+                if (prefix != null) MixLine(prefix.trim(), typeSize, FontWeight.Normal)
+                val headline = title.removePrefix(prefix.orEmpty()).removeSuffix(suffix)
+                MixLine(if (prefix == null && suffix.isEmpty()) headline.replaceFirst(" ", "\n") else headline,
+                    typeSize, FontWeight.Bold)
+                if (suffix.isNotEmpty()) MixLine(suffix.trim(), typeSize, FontWeight.Normal)
             }
         }
         Box(Modifier.fillMaxWidth().background(Color.Black.copy(.27f))
@@ -140,4 +135,10 @@ internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
             Caption(artists.ifBlank { stringResource(R.string.unknown_artist) }, lines = 3)
         }
     }
+}
+
+@Composable
+private fun MixLine(text: String, size: androidx.compose.ui.unit.TextUnit, weight: FontWeight) {
+    Text(text, color = Color.White, fontWeight = weight, fontSize = size, lineHeight = size,
+        letterSpacing = size * -.03f, maxLines = 3, overflow = TextOverflow.Ellipsis)
 }
