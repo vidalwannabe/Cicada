@@ -175,7 +175,7 @@ internal fun CicadaApp(activity: MainActivity) = CicadaTheme {
                 exit = slideOutHorizontally(pageMotion) { it }
             ) {
                 Box(Modifier.fillMaxSize().pageEdge()) {
-                    Settings(activity, settings) { settings = false }
+                    Settings(activity, settings, stringResource(tabs[tab].first)) { settings = false }
                 }
             }
         }

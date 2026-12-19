@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.vidalwannabe.cicada.ui.compose.library
 
 import androidx.compose.animation.animateColorAsState
@@ -72,7 +74,7 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
     val info = catalogInfo(artist.portrait().catalog)
     val list = rememberLazyListState()
     val parallax = android.animation.ValueAnimator.areAnimatorsEnabled()
-    val header = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 46.dp
+    val header = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + ToolbarHeight
     val titlePadding = 17.dp
     val limit = with(LocalDensity.current) { (header + titlePadding).roundToPx() }
     val fade = with(LocalDensity.current) { 24.dp.toPx() }
@@ -89,8 +91,7 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
         }
     }
     val collapsed by remember(titleAlpha) { derivedStateOf { titleAlpha.value <= .25f } }
-    val color by animateColorAsState(if (collapsed) MaterialTheme.colorScheme.background else Color.Transparent,
-        label = "Artist toolbar")
+    val layer = rememberGraphicsLayer()
     val tint by animateColorAsState(if (collapsed) MaterialTheme.colorScheme.primary else Color.White,
         label = "Artist actions")
     val circle by animateColorAsState(if (collapsed) colorResource(R.color.music_control)
@@ -108,7 +109,7 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().aboutFooter(list), state = list, contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().recordBackdrop(layer).aboutFooter(list), state = list, contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
             item("portrait") {
                 BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds()) {
                     val height = (maxWidth * 1.03f).coerceAtMost(480.dp)
@@ -164,16 +165,7 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
         if (selection.active) Surface { SelectionHeader(selection) }
         else {
             var menu by remember { mutableStateOf(false) }
-            Row(Modifier.fillMaxWidth().background(color).statusBarsPadding()
-                .height(46.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                MusicIconButton(R.drawable.ic_back_chevron, R.string.navigate_back,
-                    tint = tint, background = circle, onClick = back)
-                androidx.compose.animation.Crossfade(collapsed, Modifier.weight(1f).padding(start = 44.dp),
-                    animationSpec = androidx.compose.animation.core.tween(165), label = "Artist title") { show ->
-                    Text(if (show) name else "", Modifier.fillMaxWidth(), style = musicTypography.titleMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
+            val actions: @Composable RowScope.() -> Unit = {
                 MusicIconButton(if (saved) R.drawable.ic_star_filled else R.drawable.ic_star,
                     if (saved) R.string.player_remove_artist else R.string.player_add_artist,
                     tint = tint, background = circle) {
@@ -196,6 +188,17 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                             playback.enqueueNext(songs)
                         }, songs.isNotEmpty(), R.drawable.ic_playlist_play, showDivider = false)
                     }
+                }
+            }
+            if (collapsed) {
+                MusicHeader(name, back, null, layer = layer, actions = actions)
+            } else {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().height(ToolbarHeight).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    MusicIconButton(R.drawable.ic_back_chevron, R.string.navigate_back,
+                        tint = tint, background = circle, onClick = back)
+                    Spacer(Modifier.weight(1f))
+                    actions()
                 }
             }
         }

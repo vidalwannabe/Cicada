@@ -180,7 +180,7 @@ private fun LibraryActions.AlbumPage(album: Store.Album, list: LazyListState) {
     val info = if (description == null || genre == null || label == null || year == null)
         catalogInfo(album.coverModel().catalog?.takeIf { it.album != null }) else null
     LazyColumn(Modifier.fillMaxSize().aboutFooter(list), state = list,
-        contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 22.dp)) {
+        contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 22.dp)) {
         item("album-header") {
             MediaHeader(album.label(), tracks, cover = { Artwork(album.coverModel(), it,
                 stringResource(R.string.album_cover)) }) {
@@ -245,7 +245,7 @@ private fun LibraryActions.PlaylistPage(playlist: Store.Playlist, back: () -> Un
         DetailMenu { expanded, dismiss -> PlaylistMenu(playlist, expanded, dismiss) }
     }) { state ->
         LazyColumn(Modifier.fillMaxSize(), state = state,
-            contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 18.dp)) {
+            contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 18.dp)) {
             item {
                 MediaHeader(playlist.label(), tracks, cover = { PlaylistCover(playlist, it) }) {
                     Text(pluralStringResource(R.plurals.songs, tracks.size, tracks.size), style = musicTypography.bodyMedium,
@@ -314,7 +314,7 @@ internal fun Modifier.aboutFooter(list: LazyListState): Modifier {
         val layout = list.layoutInfo
         val last = layout.visibleItemsInfo.lastOrNull() ?: return@drawBehind
         if (last.key == ABOUT_SECTION && last.index == layout.totalItemsCount - 1) {
-            val y = (last.offset + last.size).toFloat().coerceAtLeast(0f)
+            val y = (layout.beforeContentPadding + last.offset + last.size).toFloat().coerceAtLeast(0f)
             if (y < size.height) drawRect(color, Offset(0f, y), Size(size.width, size.height - y))
         }
     }
@@ -347,7 +347,7 @@ private fun LibraryActions.GenrePage(tracks: List<MediaItem>) {
             .map { it.first }
     }
     val artists = remember(artistItems, added) { artistItems.appearingIn(added).sortedByDescending { it.second }.map { it.first } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 16.dp)) {
         homeSection(R.string.category_songs, songs.isNotEmpty()) { TrackShelf(songs) }
         homeSection(R.string.category_albums, albums.isNotEmpty()) { HomeAlbumShelf(albums) }
         homeSection(R.string.category_artists, artists.isNotEmpty()) { ArtistShelf(artists) }
@@ -401,7 +401,7 @@ private fun TrackDetails(track: MediaItem) {
     val albumInfo = if (label == null || (meta.releaseYear == null && info?.year == null))
         catalogInfo(track.cover().catalog?.takeIf { it.album != null && it.song == null }) else null
     SelectionContainer {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = LocalHeaderInset.current)
             .padding(horizontal = PageMargin).padding(bottom = LocalPlayerInset.current + 16.dp)) {
             Artwork(track.cover(), Modifier.align(Alignment.CenterHorizontally).padding(vertical = 14.dp)
                 .size(162.dp).shadow(9.dp, RoundedCornerShape(10.dp)), stringResource(R.string.album_cover))

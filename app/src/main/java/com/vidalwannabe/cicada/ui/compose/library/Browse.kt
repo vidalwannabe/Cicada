@@ -118,11 +118,17 @@ private fun LibraryActions.FolderBrowser(filesystem: Boolean, active: Boolean, t
         }
         val hasParent = current.isNotEmpty()
         val parentOffset = if (hasParent) 1 else 0
-        LibraryPage(if (hasParent) folder?.folderName ?: title else title, if (hasParent) up else back) {
+        val parentTitle = when (current.size) {
+            0 -> LocalBackLabel.current
+            1 -> title
+            else -> current.dropLast(1).fold(root) { node, key -> node?.folderList?.get(key) }?.folderName
+        }
+        LibraryPage(if (hasParent) folder?.folderName ?: title else title, if (hasParent) up else back,
+            backLabel = parentTitle) {
             positions.SaveableStateProvider("folder:" + current.joinToString("/")) {
                 val state = rememberLazyGridState()
                 Box(Modifier.fillMaxSize()) {
-                    LazyVerticalGrid(GridCells.Fixed(1), state = state, contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 10.dp)) {
+                    LazyVerticalGrid(GridCells.Fixed(1), state = state, contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 10.dp)) {
                         if (hasParent) item { FolderRow(stringResource(R.string.upper_folder), null, up) }
                         items(children) { (key, child) ->
                             FolderRow(child.folderName, child.folderList.size + child.songList.size) {
@@ -138,7 +144,7 @@ private fun LibraryActions.FolderBrowser(filesystem: Boolean, active: Boolean, t
                                 children.getOrNull(offset)?.value?.folderName?.firstOrNull()?.toString()
                                     ?: tracks.getOrNull(offset - children.size)?.mediaMetadata?.title?.firstOrNull()?.toString()
                         },
-                        modifier = Modifier.align(Alignment.CenterEnd))
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(top = LocalHeaderInset.current))
                 }
             }
         }
@@ -310,7 +316,7 @@ private fun <T> LibraryActions.OrderedLibrary(
       Box(Modifier.fillMaxSize().imePadding()) {
         LazyVerticalGrid(
             GridCells.Fixed(columns), state = state,
-            contentPadding = PaddingValues(start = if (grid) PageMargin else 0.dp,
+            contentPadding = PaddingValues(top = LocalHeaderInset.current, start = if (grid) PageMargin else 0.dp,
                 end = if (grid) PageMargin else 0.dp, bottom = LocalPlayerInset.current + 10.dp),
             horizontalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 0.dp)
         ) {
@@ -341,7 +347,7 @@ private fun <T> LibraryActions.OrderedLibrary(
         }
         LibraryFastScroll(state, items.size + 1, columns,
             hint = { index -> items.getOrNull(index - 1)?.let { sorter.getFastScrollHintFor(it, order) } },
-            modifier = Modifier.align(Alignment.CenterEnd))
+            modifier = Modifier.align(Alignment.CenterEnd).padding(top = LocalHeaderInset.current))
       }
     }
 }
@@ -363,8 +369,7 @@ private fun LibrarySortMenu(
     var expanded by remember { mutableStateOf(false) }
     var layouts by remember { mutableStateOf(false) }
     Box {
-        MusicIconButton(R.drawable.ic_apple_sort, R.string.library_sort, glyph = 21.dp,
-            background = androidx.compose.ui.graphics.Color.Transparent) {
+        MusicIconButton(R.drawable.ic_apple_sort, R.string.library_sort, glyph = 19.dp) {
             expanded = true
             layouts = false
         }

@@ -132,7 +132,7 @@ internal fun LibraryActions.AddedAlbums(recent: List<Store.Album>, header: (@Com
         return
     }
     LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
-        contentPadding = PaddingValues(start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 12.dp),
+        contentPadding = PaddingValues(top = LocalHeaderInset.current, start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
@@ -169,6 +169,7 @@ private fun LinkRow(page: Page, checked: Boolean? = null, handle: Modifier? = nu
 @Composable
 private fun LinkEditor(order: List<Page>, visible: Set<String>, toggle: (Page) -> Unit, save: (List<Page>) -> Unit) {
     val scroll = rememberScrollState()
+    val top = with(LocalDensity.current) { LocalHeaderInset.current.toPx() }
     val height = maxOf(50.dp, with(LocalDensity.current) { 26.sp.toDp() + 16.dp })
     val step = with(LocalDensity.current) { height.roundToPx().toFloat() }
     var dragged by remember { mutableStateOf<Page?>(null) }
@@ -186,14 +187,14 @@ private fun LinkEditor(order: List<Page>, visible: Set<String>, toggle: (Page) -
         return true
     }
 
-    LaunchedEffect(dragged) {
+    LaunchedEffect(dragged, top) {
         if (dragged == null) return@LaunchedEffect
         while (true) {
             withFrameNanos { }
             val center = (from + .5f) * step + offset - scroll.value
             val delta = when {
                 center < step -> center - step
-                center > scroll.viewportSize - step -> center - scroll.viewportSize + step
+                center + top > scroll.viewportSize - step -> center + top - scroll.viewportSize + step
                 else -> 0f
             }
             if (delta != 0f) {
@@ -202,7 +203,7 @@ private fun LinkEditor(order: List<Page>, visible: Set<String>, toggle: (Page) -
             }
         }
     }
-    Column(Modifier.padding(bottom = LocalPlayerInset.current).verticalScroll(scroll).padding(horizontal = PageMargin)) {
+    Column(Modifier.padding(bottom = LocalPlayerInset.current).verticalScroll(scroll).padding(top = LocalHeaderInset.current).padding(horizontal = PageMargin)) {
         order.forEachIndexed { index, page ->
             key(page) {
                 val active = dragged == page

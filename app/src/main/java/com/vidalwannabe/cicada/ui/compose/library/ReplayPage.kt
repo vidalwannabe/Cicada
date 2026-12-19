@@ -92,7 +92,7 @@ internal fun LibraryActions.ReplayPage(back: () -> Unit, initialPeriod: Int) {
                 Modifier.padding(bottom = LocalPlayerInset.current), stringResource(R.string.replay_empty))
             return@LibraryPage
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 16.dp)) {
+        LazyColumn(contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 16.dp)) {
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(periods, key = { it.key }) { period ->

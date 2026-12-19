@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -161,7 +162,7 @@ internal fun LibraryHost(
             states.SaveableStateProvider(path.toString()) {
                 actions.SelectionHost(backEnabled && path == stack) {
                     val route = path.lastOrNull()
-                    if (route != null) {
+                    if (route != null) CompositionLocalProvider(LocalBackLabel provides previousTitle(path, tab)) {
                         if (route.page == Page.MOODS || route.page == Page.DECADES) {
                             actions.StationBrowser(feed.recommendations, route.page == Page.MOODS, back)
                         } else if (route.page == Page.RECENTLY_ADDED) {
@@ -216,31 +217,52 @@ internal fun LibraryHost(
 }
 
 @Composable
+private fun previousTitle(path: List<Route>, tab: Int): String {
+    val parent = path.getOrNull(path.size - 2) ?: return stringResource(tabs[tab].first)
+    parent.title?.takeIf { it.isNotBlank() }?.let { return it }
+    return stringResource(parent.page.categoryTitle ?: when (parent.page) {
+        Page.RECENT -> R.string.home_recently_played
+        Page.MOODS -> R.string.category_moods
+        Page.DECADES -> R.string.category_decades
+        Page.FAVORITES -> R.string.home_favorites_playlist
+        Page.DETAILS -> R.string.details
+        else -> tabs[tab].first
+    })
+}
+
+@Composable
 internal fun LibraryPage(
     title: String,
     back: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     compact: Boolean = false,
     hideTitle: Boolean = false,
+    backLabel: String? = LocalBackLabel.current,
     content: @Composable () -> Unit
 ) {
     val behavior = if (compact || androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500) null else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val layer = rememberGraphicsLayer()
+    val selection = LocalSongSelection.current
     val modifier = Modifier.fillMaxSize()
-    Column(behavior?.let { modifier.nestedScroll(it.nestedScrollConnection) } ?: modifier) {
-        val selection = LocalSongSelection.current
-        if (selection.active) SelectionHeader(selection) else {
-            // Reserve the status bar once, including while the title is sliding out.
-            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+    Scaffold(
+        modifier = behavior?.let { modifier.nestedScroll(it.nestedScrollConnection) } ?: modifier,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            if (selection.active) Surface { SelectionHeader(selection) }
+            else Box(if (hideTitle) Modifier.statusBarsPadding() else Modifier) {
                 androidx.compose.animation.AnimatedVisibility(!hideTitle,
                     enter = androidx.compose.animation.expandVertically(
                         androidx.compose.animation.core.tween(210, easing = MusicEase)),
                     exit = androidx.compose.animation.shrinkVertically(
                         androidx.compose.animation.core.tween(175, easing = MusicEase))) {
-                    MusicHeader(title, back, behavior, actions = actions)
+                    MusicHeader(title, back, behavior, backLabel = backLabel, layer = layer, actions = actions)
                 }
             }
         }
-        content()
+    ) { padding ->
+        CompositionLocalProvider(LocalHeaderInset provides padding.calculateTopPadding()) {
+            Column(Modifier.fillMaxSize().recordBackdrop(layer)) { content() }
+        }
     }
 }
 

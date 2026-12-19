@@ -61,7 +61,7 @@ internal fun LibraryActions.NewMusic(feed: HomeFeed) {
     }
     val gems = feed.recommendations.smart[com.vidalwannabe.cicada.core.recommendation.SmartRule.NEVER_PLAYED].orEmpty().take(16)
     val recentTracks = remember(albums) { albums.asSequence().mapNotNull { it.songList.firstOrNull() }.take(20).toList() }
-    LazyColumn(contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 20.dp)) {
+    LazyColumn(contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 20.dp)) {
         item {
             BoxWithConstraints(Modifier.padding(top = 6.dp).fillMaxWidth()) {
                 val side = (maxWidth - PageMargin * 2).coerceAtMost(452.dp)
@@ -114,7 +114,7 @@ internal fun LibraryActions.Recent(feed: HomeFeed) {
         return
     }
     LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(
+        horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = LocalHeaderInset.current,
             start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 16.dp)) {
         items(tracks.size, key = { tracks[it].mediaId }) { index -> TrackRow(tracks, index, Layout.GRID) }
     }
@@ -143,7 +143,7 @@ internal fun LibraryActions.StationBrowser(engine: Recommendations, moods: Boole
             MusicEmpty(R.drawable.ic_radio, stringResource(R.string.discovery_no_stations), Modifier.padding(bottom = LocalPlayerInset.current),
                 stringResource(if (moods) R.string.radio_mood_empty else R.string.radio_decade_empty))
         } else LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
-            contentPadding = PaddingValues(start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 16.dp),
+            contentPadding = PaddingValues(top = LocalHeaderInset.current, start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items(stations.size) { index ->
                 val station = stations[index]
@@ -176,7 +176,7 @@ internal fun LibraryActions.Radio(feed: HomeFeed) {
     val decades = remember(engine) { activity.tunedStations(engine, false) }
     val yours = engine.yours.ifEmpty { all.take(100) }
     val hero = Station(stringResource(R.string.radio_yours), yours, yours.first().cover(), Color(0xff6658d3))
-    LazyColumn(contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 24.dp)) {
+    LazyColumn(contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 24.dp)) {
         item { RadioHero(hero) { tune(hero) } }
         personalStations(feed, includeYours = false, actions = this@Radio)
         homeSection(R.string.radio_by_artist, artists.isNotEmpty()) { StationShelf(artists) { tune(it) } }

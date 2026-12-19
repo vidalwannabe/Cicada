@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -27,17 +29,22 @@ import androidx.compose.ui.unit.sp
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.ui.compose.library.PageMargin
 
+internal val LocalBackLabel = compositionLocalOf<String?> { null }
+internal val LocalHeaderInset = compositionLocalOf { 0.dp }
+internal val ToolbarHeight = 50.dp
+
 /** A single action slot travels with the large title on root pages. Child pages keep
  * their navigation actions in the upper row as the title scrolls out underneath. */
 @Composable
 internal fun MusicHeader(
     title: String, back: (() -> Unit)?, behavior: TopAppBarScrollBehavior?,
-    background: Color = MaterialTheme.colorScheme.background, backLabel: String? = null,
+    background: Color = MaterialTheme.colorScheme.background, backLabel: String? = LocalBackLabel.current,
+    layer: GraphicsLayer? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val density = LocalDensity.current
-    val base = 46.dp + 12.dp * (density.fontScale - 1f).coerceAtLeast(0f)
-    val extra = if (behavior == null) 0.dp else (if (back == null) 31.dp else 48.dp) +
+    val base = ToolbarHeight + 12.dp * (density.fontScale - 1f).coerceAtLeast(0f)
+    val extra = if (behavior == null) 0.dp else (if (back == null) 38.dp else 50.dp) +
         29.dp * (density.fontScale - 1f).coerceAtLeast(0f)
     val state = behavior?.state
     val limit = with(density) { -extra.toPx() }
@@ -51,19 +58,24 @@ internal fun MusicHeader(
     val smallAlpha = ((collapse - .36f) / .54f).coerceIn(0f, 1f)
     val largeAlpha = 1f - smallAlpha
     val accent = MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxWidth().background(background).windowInsetsPadding(
-        WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+    Box(Modifier.fillMaxWidth().pointerInput(Unit) {
+        // Keep taps in empty toolbar space from reaching rows underneath.
+        awaitPointerEventScope { while (true) awaitPointerEvent() }
+    }) {
+        if (layer != null && smallAlpha > 0f) HeaderGlass(layer, background)
+        else Box(Modifier.matchParentSize().background(background))
         val separator = colorResource(R.color.music_separator)
-        Box(Modifier.fillMaxWidth().height(base + extra * (1f - collapse)).clipToBounds().drawBehind {
-            if (state != null && smallAlpha > 0f) {
+        BoxWithConstraints(Modifier.fillMaxWidth().statusBarsPadding().height(base + extra * (1f - collapse)).clipToBounds().drawBehind {
+            if (smallAlpha > 0f) {
                 val y = size.height - .5f
                 drawLine(separator, androidx.compose.ui.geometry.Offset(0f, y),
                     androidx.compose.ui.geometry.Offset(size.width, y), alpha = smallAlpha)
             }
         }) {
+            val backWidth = (maxWidth * .30f).coerceAtMost(126.dp)
             if (behavior != null && largeAlpha > 0f) {
                 BoxWithConstraints(Modifier.align(Alignment.BottomStart)
-                    .padding(start = PageMargin, end = if (back == null) 68.dp else PageMargin, bottom = 5.dp)
+                    .padding(start = PageMargin, end = if (back == null) 98.dp else PageMargin, bottom = 5.dp)
                     .graphicsLayer { alpha = largeAlpha }) {
                     val font = when {
                         title.length >= 18 && maxWidth < 355.dp -> 26.sp
@@ -75,7 +87,7 @@ internal fun MusicHeader(
                 }
             }
             if (smallAlpha > 0f) {
-                val pad = if (back != null && backLabel != null) 99.dp else if (back != null) 86.dp else 62.dp
+                val pad = if (back != null) maxOf(100.dp, backWidth + 3.dp) else 96.dp
                 Box(Modifier.align(Alignment.TopCenter).height(base).padding(horizontal = pad)
                     .graphicsLayer { alpha = smallAlpha }.then(
                         if (largeAlpha > 0f) Modifier.clearAndSetSemantics {} else Modifier.semantics { heading() }
@@ -86,11 +98,11 @@ internal fun MusicHeader(
                 }
             }
             if (back != null) {
-                Row(Modifier.align(Alignment.TopStart).height(base).widthIn(min = 48.dp, max = 102.dp)
+                Row(Modifier.align(Alignment.TopStart).height(base).widthIn(min = 48.dp, max = if (smallAlpha > 0f) backWidth.coerceAtLeast(48.dp) else maxWidth * .56f)
                     .musicTap(onClick = back).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_back_chevron), stringResource(R.string.navigate_back),
                         Modifier.size(25.dp), accent)
-                    if (backLabel != null) Text(backLabel, color = accent, style = musicTypography.bodyLarge,
+                    if (backLabel != null) Text(backLabel, color = accent, fontSize = 17.sp, style = musicTypography.bodyLarge,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

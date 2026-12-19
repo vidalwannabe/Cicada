@@ -122,7 +122,7 @@ internal fun Modifier.musicTap(
 
 @Composable
 internal fun MusicIconButton(
-    icon: Int, label: Int, modifier: Modifier = Modifier, diameter: Dp = 29.dp,
+    icon: Int, label: Int, modifier: Modifier = Modifier, diameter: Dp = 30.dp,
     glyph: Dp = 19.dp, tint: Color = MaterialTheme.colorScheme.primary,
     background: Color = colorResource(R.color.music_control), onClick: () -> Unit
 ) {

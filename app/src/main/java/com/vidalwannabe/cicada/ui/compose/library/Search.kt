@@ -119,6 +119,7 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
         displayedQuery = query
     }
     LibraryPage(stringResource(R.string.search), actions = general, hideTitle = searching) {
+        Spacer(Modifier.height(LocalHeaderInset.current))
         if (!selection.active) {
             Row(Modifier.padding(horizontal = PageMargin).heightIn(min = 49.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusicField(input, {

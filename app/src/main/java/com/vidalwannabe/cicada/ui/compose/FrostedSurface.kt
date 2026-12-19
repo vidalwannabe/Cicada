@@ -89,3 +89,21 @@ internal fun FrostedSurface(tint: Color, modifier: Modifier = Modifier, content:
         content()
     }
 }
+
+// Each page records only its scrolling content. The toolbar shares its origin and
+// is drawn afterwards, so it never samples itself or the departing page.
+@Composable
+internal fun BoxScope.HeaderGlass(layer: GraphicsLayer, tint: Color) {
+    val radius = with(LocalDensity.current) { 20.dp.toPx() / BLUR_SAMPLE }
+    val effect = remember(radius) {
+        AndroidEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP).asComposeRenderEffect()
+    }
+    Box(Modifier.matchParentSize().clipToBounds().blurBuffer()
+        .graphicsLayer { renderEffect = effect; clip = true }
+        .drawBehind {
+            if (!layer.isReleased && layer.size.width > 0 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                scale(size.width / layer.size.width, pivot = Offset.Zero) { drawLayer(layer) }
+            }
+        })
+    Box(Modifier.matchParentSize().background(tint.copy(alpha = .76f)))
+}

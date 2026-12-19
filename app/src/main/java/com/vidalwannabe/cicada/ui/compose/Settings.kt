@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -77,7 +78,7 @@ private enum class SettingsPage(@StringRes val title: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Settings(activity: MainActivity, active: Boolean, close: () -> Unit) {
+internal fun Settings(activity: MainActivity, active: Boolean, origin: String, close: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.Main) }
     val prefs = remember(activity) { activity.appPreferences() }
     var refresh by rememberSaveable { mutableStateOf(false) }
@@ -102,6 +103,12 @@ internal fun Settings(activity: MainActivity, active: Boolean, close: () -> Unit
     val background = colorResource(R.color.contrast_listBackground)
     NavigationPages(page, { if (it == SettingsPage.Blacklist) 2 else if (it == SettingsPage.Main) 0 else 1 },
         background) { screen ->
+        val layer = rememberGraphicsLayer()
+        val parent = when (screen) {
+            SettingsPage.Main -> origin
+            SettingsPage.Blacklist -> stringResource(SettingsPage.Behavior.title)
+            else -> stringResource(SettingsPage.Main.title)
+        }
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         Scaffold(
             modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -109,21 +116,18 @@ internal fun Settings(activity: MainActivity, active: Boolean, close: () -> Unit
             contentColor = MaterialTheme.colorScheme.onSurface,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                Column {
-                    ScreenHeader(screen.title, background, scrollBehavior, navigateBack)
-                    if (screen == SettingsPage.Blacklist) {
-                        HorizontalDivider(Modifier.padding(horizontal = PageMargin), thickness = .5.dp,
-                            color = colorResource(R.color.contrast_colorBackgroundContainer))
-                    }
-                }
+                MusicHeader(stringResource(screen.title), navigateBack, scrollBehavior, background, parent, layer)
             }
         ) { padding ->
-            val listModifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
+            val listModifier = Modifier.fillMaxSize().recordBackdrop(layer)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .imePadding()
+            val top = padding.calculateTopPadding()
             if (screen == SettingsPage.Blacklist) {
-                BlacklistSettings(activity, prefs, listModifier)
+                BlacklistSettings(activity, prefs, listModifier, top)
                 return@Scaffold
             }
-            LazyColumn(listModifier, contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+            LazyColumn(listModifier, contentPadding = PaddingValues(top = top + 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 when (screen) {
                     SettingsPage.Main -> item {
@@ -420,7 +424,7 @@ private fun CoverPermission(activity: MainActivity) {
 }
 
 @Composable
-private fun BlacklistSettings(activity: MainActivity, prefs: SharedPreferences, modifier: Modifier) {
+private fun BlacklistSettings(activity: MainActivity, prefs: SharedPreferences, modifier: Modifier, top: androidx.compose.ui.unit.Dp) {
     val folders = activity.libraryViewModel.allFolderSet.observeValue().orEmpty()
     var query by rememberSaveable { mutableStateOf("") }
     val paths = remember(folders, query) {
@@ -430,7 +434,7 @@ private fun BlacklistSettings(activity: MainActivity, prefs: SharedPreferences, 
     val blacklist by preferenceValue(prefs, "folderFilter") {
         prefs.getStringSetStrict("folderFilter", null).orEmpty()
     }
-    LazyColumn(modifier.imePadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(top = top, bottom = 24.dp)) {
         item { MusicField(query, { query = it }, stringResource(R.string.search),
             Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = 10.dp), search = true) }
         if (paths.isEmpty() && query.isNotBlank()) item {

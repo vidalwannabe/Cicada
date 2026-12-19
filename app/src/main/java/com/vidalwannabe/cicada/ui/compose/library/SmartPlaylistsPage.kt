@@ -46,7 +46,7 @@ internal fun LibraryActions.SmartPage(route: Route, back: () -> Unit) {
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     LibraryPage(stringResource(R.string.smart_playlists), back) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp),
-            contentPadding = PaddingValues(top = 10.dp, bottom = LocalPlayerInset.current + 16.dp)) {
+            contentPadding = PaddingValues(top = LocalHeaderInset.current + 10.dp, bottom = LocalPlayerInset.current + 16.dp)) {
             item {
                 PreferenceRow(stringResource(R.string.smart_create), onClick = { editor = "" })
             }

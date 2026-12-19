@@ -28,7 +28,7 @@
     <dimen name="list_height_artist">60dp</dimen>
     <dimen name="mtrl_slider_widget_height" tools:override="true">21dp</dimen>
     <dimen name="mtrl_slider_track_side_padding" tools:override="true">0dp</dimen>
-    <dimen name="bottom_sheet_height">50dp</dimen>
+    <dimen name="bottom_sheet_height">54dp</dimen>
     <dimen name="top_app_bar_height">132dp</dimen>
     <dimen name="preview_album_cover_start">24dp</dimen>
     <dimen name="full_cover_elevation">8dp</dimen>

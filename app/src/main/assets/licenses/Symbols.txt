@@ -4,7 +4,6 @@ Revision: 756467172b231b083920a75e3ad54b877703d50d
 The SVGs are exported from Apple SF Symbols. The repository refers to Apple's SF Symbols license agreement at https://developer.apple.com/sf-symbols/.
 The converter's MIT license does not apply to the symbols.
 The display paths were converted to Android vector drawables with masks flattened.
-tab_home = house.fill
 tab_browse = square.grid.2x2.fill
 tab_radio = dot.radiowaves.left.and.right
 tab_library = square.stack.fill + music.note

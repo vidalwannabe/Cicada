@@ -49,7 +49,7 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
     val (albumTitle, albums) = homeShelf(R.string.home_albums_you_love, feed.albumsYouLove,
         R.string.lb_albums, feed.remote?.albums)
     LazyColumn(Modifier.fillMaxSize(), state = listState,
-        contentPadding = PaddingValues(bottom = LocalPlayerInset.current + 12.dp)) {
+        contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 12.dp)) {
         // This first item stays in place as local and remote shelves arrive.
         // Its top padding is also the gap between the Home title and the feed.
         item(key = R.string.home_picks) {
