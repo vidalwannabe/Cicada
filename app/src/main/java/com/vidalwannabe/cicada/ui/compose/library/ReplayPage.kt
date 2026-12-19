@@ -7,7 +7,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -50,9 +53,38 @@ internal fun LibraryActions.ReplayCard(replay: Replay, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun LibraryActions.ReplayPage(back: () -> Unit) {
+internal fun LibraryActions.ReplayShelf(periods: List<Replay>) {
+    HomePortraitShelf(fraction = .665f) { width ->
+        items(periods, key = { it.key }) { period ->
+            val colors = if (period.month == null) listOf(Color(0xff38bde9), Color(0xff3053d5))
+                else listOf(Color(0xffa75ccf), Color(0xff5939b5))
+            Column(Modifier.width(width).clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(colors))
+                .musicTap { open(Route(Page.REPLAY, period.key.toString())) }) {
+                Column(Modifier.fillMaxWidth().aspectRatio(1f).padding(width * .08f)) {
+                    Text(stringResource(R.string.replay_title), color = Color.White,
+                        fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(if (period.month == null) "’" + period.year.toString().takeLast(2) else period.label(),
+                        color = Color.White, fontWeight = FontWeight.Bold,
+                        style = if (period.month == null) musicTypography.displayLarge else musicTypography.headlineLarge,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Box(Modifier.fillMaxWidth().background(Color.Black.copy(.22f))
+                    .heightIn(min = width / 3).padding(10.dp), Alignment.Center) {
+                    Text(period.topArtists.take(6).joinToString(", ").ifBlank { period.label() },
+                        color = Color.White, textAlign = TextAlign.Center, fontSize = 14.sp, lineHeight = 17.sp,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LibraryActions.ReplayPage(back: () -> Unit, initialPeriod: Int) {
     val periods = LocalRecommendations.current.replays
-    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableIntStateOf(initialPeriod) }
     val replay = periods.find { it.key == selected } ?: periods.firstOrNull()
     LibraryPage(stringResource(R.string.replay_title), back) {
         if (replay == null) {

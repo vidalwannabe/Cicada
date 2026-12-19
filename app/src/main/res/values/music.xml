@@ -23,7 +23,13 @@
     <string name="radio_by_genre">Stations by Genre</string>
     <string name="radio_by_artist">Artist Stations</string>
     <string name="radio_local">Stations play music from your library.</string>
-    <string name="home_playlists">Playlists for You</string>
+    <string name="home_playlists">Favorite Playlists</string>
+    <string name="library_favorite_songs">Favorite Songs</string>
+    <string name="library_favorite_albums">Favorite Albums</string>
+    <string name="library_album_artists">Album Artists</string>
+    <string name="library_move_up">Move up</string>
+    <string name="library_move_down">Move down</string>
+    <string name="library_reorder">Reorder %1$s</string>
     <string name="home_pick_release">New Release</string>
     <string name="home_top_songs">Top Songs</string>
     <string name="player_next_up">Playing Next</string>

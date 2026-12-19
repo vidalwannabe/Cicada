@@ -52,6 +52,12 @@ private fun LibraryActions.CategoryBrowser(page: Page, header: BrowserHeader) {
         Page.SONGS -> SongBrowser(header, library.mediaItemList.observeValue().orEmpty(), preferenceId = 5)
         Page.ALBUMS -> GroupBrowser(header, library.albumItemList.observeValue().orEmpty(), 0,
             R.plurals.albums, Layout.GRID, withArtist = true)
+        Page.ALBUM_ARTISTS -> GroupBrowser(header, library.albumArtistItemList.observeValue().orEmpty(),
+            10, R.plurals.artists, Layout.ARTIST_LIST, albumArtist = true)
+        Page.FAVORITE_ARTISTS -> GroupBrowser(header, savedArtists(), 11, R.plurals.artists, Layout.ARTIST_LIST)
+        Page.FAVORITE_ALBUMS -> GroupBrowser(header, favoriteAlbums(), 12, R.plurals.albums, Layout.GRID, withArtist = true)
+        Page.FAVORITE_PLAYLISTS -> GroupBrowser(header, savedPlaylists(), 13, R.plurals.items, Layout.GRID,
+            openGroup = { open(if (it.id == FAVORITES_PLAYLIST_ID) Route(Page.FAVORITES) else it.route()) })
         Page.ARTISTS -> {
             val prefs = remember(activity) { activity.appPreferences() }
             var albumArtists by rememberSaveable {

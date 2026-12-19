@@ -1,9 +1,19 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,9 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,7 +33,7 @@ import com.vidalwannabe.cicada.logic.appPreferences
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.*
 
-private val categories = listOf(
+private val defaultLinks = linkedMapOf(
     Page.PLAYLISTS to R.drawable.ic_library_link_icon_playlists,
     Page.SMART to R.drawable.ic_playlist_play,
     Page.REPLAY to R.drawable.ic_calendar,
@@ -38,14 +45,43 @@ private val categories = listOf(
     Page.FOLDERS to R.drawable.ic_folder,
     Page.FILESYSTEM to R.drawable.ic_collections_bookmark
 )
+private val links = defaultLinks + linkedMapOf(
+    Page.FAVORITES to R.drawable.ic_star,
+    Page.FAVORITE_ARTISTS to R.drawable.ic_library_link_icon_artists,
+    Page.FAVORITE_ALBUMS to R.drawable.ic_library_link_icon_album,
+    Page.FAVORITE_PLAYLISTS to R.drawable.ic_library_link_icon_playlists,
+    Page.RECENT to R.drawable.ic_timer_24dp,
+    Page.RECENTLY_ADDED to R.drawable.ic_calendar_add,
+    Page.ALBUM_ARTISTS to R.drawable.ic_library_link_icon_artists,
+    Page.MOODS to R.drawable.ic_radio,
+    Page.DECADES to R.drawable.ic_calendar
+)
+
+private val titles = mapOf(
+    Page.FAVORITES to R.string.library_favorite_songs,
+    Page.RECENT to R.string.home_recently_played,
+    Page.MOODS to R.string.category_moods,
+    Page.DECADES to R.string.category_decades
+)
+
+private const val LIBRARY_ORDER = "library_link_order"
+
+internal fun libraryOrder(saved: String?): List<Page> {
+    val byName = links.keys.associateBy { it.name }
+    val restored = saved.orEmpty().split(',').mapNotNull(byName::get)
+    return (restored + links.keys).distinct()
+}
+
 private const val LIBRARY_LINKS = "library_links"
 
 @Composable
 internal fun LibraryActions.Collection(recent: List<Store.Album>, active: Boolean, general: @Composable RowScope.() -> Unit) {
     val prefs = remember { activity.appPreferences() }
     val visible by preferenceValue(prefs, LIBRARY_LINKS) {
-        prefs.getStringSet(LIBRARY_LINKS, null)?.toSet() ?: categories.map { it.first.name }.toSet()
+        prefs.getStringSet(LIBRARY_LINKS, null)?.intersect(links.keys.map { it.name }.toSet())
+            ?.takeIf { it.isNotEmpty() } ?: defaultLinks.keys.map { it.name }.toSet()
     }
+    var order by remember(prefs) { mutableStateOf(libraryOrder(prefs.getString(LIBRARY_ORDER, null))) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     BackHandler(active && editing) { editing = false }
@@ -70,47 +106,135 @@ internal fun LibraryActions.Collection(recent: List<Store.Album>, active: Boolea
             general()
         }
     }) {
-        LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
-            contentPadding = PaddingValues(start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.animateContentSize()) {
-                    categories.forEach { (page, icon) ->
-                        val shown = page.name in visible
-                        AnimatedVisibility(editing || shown) {
-                            Column {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp)
-                                    .semantics { if (editing) selected = shown }
-                                    .musicTap(enabled = !editing || !shown || visible.size > 1, scale = .985f) {
-                                        if (!editing) open(Route(page))
-                                        else {
-                                            val next = if (shown) visible - page.name else visible + page.name
-                                            if (next.isNotEmpty()) prefs.edit { putStringSet(LIBRARY_LINKS, next) }
-                                        }
-                                    }, verticalAlignment = Alignment.CenterVertically) {
-                                    AnimatedVisibility(editing,
-                                        enter = expandHorizontally(tween(205, easing = MusicEase), Alignment.Start),
-                                        exit = shrinkHorizontally(tween(175, easing = MusicEase), Alignment.Start)) {
-                                        SelectionMark(shown, Modifier.padding(end = 12.dp))
-                                    }
-                                    Icon(painterResource(icon), null, Modifier.size(27.dp), MaterialTheme.colorScheme.primary)
-                                    Text(stringResource(requireNotNull(page.categoryTitle)),
-                                        Modifier.weight(1f).padding(start = 10.dp), style = musicTypography.bodyLarge,
-                                        fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    AnimatedVisibility(!editing) { Disclosure() }
-                                }
-                                DividerLine(Modifier.padding(start = if (editing) 72.dp else 37.dp))
-                            }
-                        }
-                    }
+        if (editing) {
+            LinkEditor(order, visible, toggle = { page ->
+                val next = if (page.name in visible) visible - page.name else visible + page.name
+                if (next.isNotEmpty()) prefs.edit { putStringSet(LIBRARY_LINKS, next) }
+            }, save = { reordered ->
+                order = reordered
+                prefs.edit { putString(LIBRARY_ORDER, reordered.joinToString(",") { it.name }) }
+            })
+        } else {
+            AddedAlbums(if (Page.RECENTLY_ADDED.name in visible) emptyList() else recent) {
+                order.filter { it.name in visible }.forEach { page ->
+                    LinkRow(page) { open(Route(page)) }
                 }
             }
-            if (recent.isNotEmpty() && !editing) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(stringResource(R.string.recently_added), Modifier.padding(top = 24.dp, bottom = 6.dp),
-                        style = musicTypography.headlineSmall)
+        }
+    }
+}
+
+@Composable
+internal fun LibraryActions.AddedAlbums(recent: List<Store.Album>, header: (@Composable () -> Unit)? = null) {
+    if (header == null && recent.isEmpty()) {
+        MusicEmpty(R.drawable.ic_calendar_add, stringResource(R.string.music_library_empty),
+            Modifier.padding(bottom = LocalPlayerInset.current))
+        return
+    }
+    LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
+        contentPadding = PaddingValues(start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (header != null) item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                header()
+                if (recent.isNotEmpty()) Text(stringResource(R.string.recently_added),
+                    Modifier.padding(top = 24.dp, bottom = 6.dp), style = musicTypography.headlineSmall)
+            }
+        }
+        items(recent) { album -> AlbumGridCard(album) }
+    }
+}
+
+@Composable
+private fun LinkRow(page: Page, checked: Boolean? = null, handle: Modifier? = null, onClick: () -> Unit) {
+    val title = stringResource(page.categoryTitle ?: titles.getValue(page))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = 46.dp)
+            .semantics { if (checked != null) selected = checked }
+            .musicTap(scale = .985f, onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+            if (checked != null) SelectionMark(checked, Modifier.padding(end = 12.dp))
+            Icon(painterResource(links.getValue(page)), null, Modifier.size(27.dp), MaterialTheme.colorScheme.primary)
+            Text(title, Modifier.weight(1f).padding(start = 10.dp), style = musicTypography.bodyLarge,
+                fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (handle == null) Disclosure()
+        }
+        if (handle != null) Box(handle.size(48.dp), Alignment.CenterEnd) {
+            Icon(painterResource(R.drawable.ic_reorder), stringResource(R.string.library_reorder, title),
+                Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    DividerLine(Modifier.padding(start = if (checked != null) 72.dp else 37.dp))
+}
+
+@Composable
+private fun LinkEditor(order: List<Page>, visible: Set<String>, toggle: (Page) -> Unit, save: (List<Page>) -> Unit) {
+    val scroll = rememberScrollState()
+    val height = maxOf(50.dp, with(LocalDensity.current) { 26.sp.toDp() + 16.dp })
+    val step = with(LocalDensity.current) { height.roundToPx().toFloat() }
+    var dragged by remember { mutableStateOf<Page?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val from = order.indexOf(dragged)
+    val target by remember(from, step, order.size) {
+        derivedStateOf { (from + (offset / step).roundToInt()).coerceIn(order.indices) }
+    }
+    val up = stringResource(R.string.library_move_up)
+    val down = stringResource(R.string.library_move_down)
+
+    fun move(start: Int, end: Int): Boolean {
+        if (start == end || end !in order.indices) return false
+        save(order.toMutableList().apply { add(end, removeAt(start)) })
+        return true
+    }
+
+    LaunchedEffect(dragged) {
+        if (dragged == null) return@LaunchedEffect
+        while (true) {
+            withFrameNanos { }
+            val center = (from + .5f) * step + offset - scroll.value
+            val delta = when {
+                center < step -> center - step
+                center > scroll.viewportSize - step -> center - scroll.viewportSize + step
+                else -> 0f
+            }
+            if (delta != 0f) {
+                val consumed = scroll.scrollBy(delta.coerceIn(-step, step) * .12f)
+                offset = (offset + consumed).coerceIn(-from * step, (order.lastIndex - from) * step)
+            }
+        }
+    }
+    Column(Modifier.padding(bottom = LocalPlayerInset.current).verticalScroll(scroll).padding(horizontal = PageMargin)) {
+        order.forEachIndexed { index, page ->
+            key(page) {
+                val active = dragged == page
+                val shift = when {
+                    from < 0 -> 0f
+                    index > from && index <= target -> -step
+                    index < from && index >= target -> step
+                    else -> 0f
                 }
-                items(recent) { album -> AlbumGridCard(album) }
+                val handle = Modifier.semantics {
+                    customActions = buildList {
+                        if (index > 0) add(CustomAccessibilityAction(up) { move(index, index - 1) })
+                        if (index < order.lastIndex) add(CustomAccessibilityAction(down) { move(index, index + 1) })
+                    }
+                }.pointerInput(order, step) {
+                    detectDragGestures(
+                        onDragStart = { offset = 0f; dragged = page },
+                        onDragCancel = { dragged = null },
+                        onDragEnd = {
+                            move(index, (index + (offset / step).roundToInt()).coerceIn(order.indices))
+                            dragged = null
+                        }
+                    ) { change, distance ->
+                        change.consume()
+                        offset = (offset + distance.y).coerceIn(-index * step, (order.lastIndex - index) * step)
+                    }
+                }
+                Column(Modifier.height(height).zIndex(if (active) 1f else 0f)
+                    .graphicsLayer { translationY = if (active) offset else shift }
+                    .background(MaterialTheme.colorScheme.background)) {
+                    LinkRow(page, page.name in visible, handle) { toggle(page) }
+                }
             }
         }
     }

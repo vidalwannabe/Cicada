@@ -17,7 +17,8 @@ O pacote ativo é `app/src/main/java/com/vidalwannabe/cicada`. A migração de p
 - Em **Settings → Behavior**, as consultas de MusicBrainz e ListenBrainz e a análise local de áudio têm controles independentes. Ambos começam desativados. Ativar o enriquecimento pode enviar nomes de músicas, artistas, álbuns, IDs e tags aos serviços. O áudio permanece local.
 - Em **Radio**, as estações usam os arquivos do dispositivo. **Create Station** também está nos menus de faixa, álbum e artista. O botão de infinito na fila controla a continuação. Tocar uma estação não altera a preferência geral.
 - **Library → Smart Playlists** guarda os critérios e recalcula as músicas. **Library → Replay** reúne meses e anos com escutas qualificadas. A reprodução conta ao atingir 30 segundos ou metade da faixa, o que vier primeiro. Contagens legadas não são atribuídas a meses arbitrários.
-- Se a Biblioteca já estiver personalizada, os dois atalhos novos ficam disponíveis no menu de reticências. Em **Edit Library** é possível fixá-los.
+- Em **Library → … → Edit Library**, toque para mostrar ou ocultar atalhos e arraste pela alça à direita para mudar a ordem. A seleção e a ordem são salvas separadamente. Os nove atalhos opcionais ficam ocultos até serem escolhidos. Ao ativar **Recently Added**, a grade passa a abrir pelo atalho. Ao desativá-lo, ela volta ao fim da Biblioteca.
+- Na Home, **Made for You** e **Replay** usam cartões verticais com rodapé de artistas, conforme as capturas 07, 15 e 27 do ZIP. Os mixes usam gradientes sem fotos. Tocar em um cartão de Replay abre o período correspondente.
 
 ## Verificação
 

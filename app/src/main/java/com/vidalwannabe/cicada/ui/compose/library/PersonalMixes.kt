@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.vidalwannabe.cicada.core.recommendation.Mix
-import com.vidalwannabe.cicada.ui.compose.cover
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.Artwork
@@ -112,10 +111,10 @@ internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
     val artists = remember(mix.tracks) {
         mix.tracks.asSequence().mapNotNull { it.mediaMetadata.artist?.toString() }.distinct().take(6).joinToString(", ")
     }
-    val title = stringResource(mix.title)
-    val typeSize = with(LocalDensity.current) { (width * .137f).toSp() }
-    Column(Modifier.width(width).musicTap { playback.playAll(mix.tracks, shuffle = false) }) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(GridCoverShape).background(mix.base)) {
+    val typeSize = with(LocalDensity.current) { (width * .14f).toSp() }
+    Column(Modifier.width(width).clip(RoundedCornerShape(12.dp)).background(mix.base)
+        .musicTap { playback.playAll(mix.tracks, shuffle = false) }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             Canvas(Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
@@ -127,18 +126,18 @@ internal fun LibraryActions.MixCard(mix: PersonalMix<MediaItem>, width: Dp) {
                     ))
                 }
             }
-            Artwork(mix.tracks.first().cover(), Modifier.matchParentSize().graphicsLayer { alpha = .24f },
-                colorFilter = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) })
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.33f), Color.Transparent))))
-            Column(Modifier.padding(width * .08f)) {
+            Column(Modifier.padding(width * .09f)) {
                 Text(stringResource(R.string.app_name), color = Color.White, fontWeight = FontWeight.SemiBold,
-                    fontSize = typeSize * .55f, lineHeight = typeSize * .65f)
-                Text(title, Modifier.padding(top = width * .065f),
+                    fontSize = typeSize * .5f, lineHeight = typeSize * .6f)
+                Text(stringResource(mix.title), Modifier.padding(top = width * .065f),
                     color = Color.White, fontWeight = FontWeight.Bold, fontSize = typeSize,
-                    lineHeight = typeSize * 1.05f, letterSpacing = typeSize * -.03f, maxLines = 4,
+                    lineHeight = typeSize, letterSpacing = typeSize * -.03f, maxLines = 4,
                     overflow = TextOverflow.Ellipsis)
             }
         }
-        CardCaption(title, artists.ifBlank { stringResource(R.string.unknown_artist) })
+        Box(Modifier.fillMaxWidth().background(Color.Black.copy(.27f))
+            .heightIn(min = width / 3).padding(horizontal = 12.dp, vertical = 9.dp), Alignment.Center) {
+            Caption(artists.ifBlank { stringResource(R.string.unknown_artist) }, lines = 3)
+        }
     }
 }

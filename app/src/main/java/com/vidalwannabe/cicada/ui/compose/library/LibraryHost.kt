@@ -51,7 +51,12 @@ internal enum class Page(val categoryTitle: Int? = null) {
     GENRES(R.string.category_genres),
     YEARS(R.string.category_dates),
     FILESYSTEM(R.string.filesystem),
-    FOLDERS(R.string.folders)
+    FOLDERS(R.string.folders),
+    ALBUM_ARTISTS(R.string.library_album_artists),
+    FAVORITE_ARTISTS(R.string.music_favorite_artists),
+    FAVORITE_ALBUMS(R.string.library_favorite_albums),
+    FAVORITE_PLAYLISTS(R.string.home_playlists),
+    RECENTLY_ADDED(R.string.recently_added)
 }
 
 // Store keys, never library contents or positions. Re-resolve after indexing and refresh.
@@ -159,6 +164,10 @@ internal fun LibraryHost(
                     if (route != null) {
                         if (route.page == Page.MOODS || route.page == Page.DECADES) {
                             actions.StationBrowser(feed.recommendations, route.page == Page.MOODS, back)
+                        } else if (route.page == Page.RECENTLY_ADDED) {
+                            LibraryPage(stringResource(R.string.recently_added), back) {
+                                actions.AddedAlbums(feed.recentlyAdded)
+                            }
                         } else if (route.page == Page.RECENT) {
                             LibraryPage(stringResource(R.string.home_recently_played), back) {
                                 actions.Recent(feed)

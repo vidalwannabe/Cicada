@@ -50,9 +50,9 @@ internal fun ShelfHeading(title: String, onAction: (() -> Unit)? = null) {
 }
 
 @Composable
-internal fun HomePortraitShelf(content: LazyListScope.(Dp) -> Unit) {
+internal fun HomePortraitShelf(fraction: Float = .62f, content: LazyListScope.(Dp) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        SnappingShelf(cardWidth = (maxWidth * .62f).coerceAtMost(272.dp), spacing = 12.dp, inset = PageMargin, content = content)
+        SnappingShelf(cardWidth = (maxWidth * fraction).coerceAtMost(272.dp), spacing = 12.dp, inset = PageMargin, content = content)
     }
 }
 

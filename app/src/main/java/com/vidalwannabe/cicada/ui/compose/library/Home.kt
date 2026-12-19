@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.*
 
 internal fun <T> homeShelf(localTitle: Int, local: List<T>, remoteTitle: Int, remote: List<T>?) =
@@ -36,14 +37,8 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
                 feed.newReleases.take(2) + feed.recentlyAdded).distinctBy { it.id }.take(10)
         }
     }
-    val stars = starredArtists()
-    val allArtists = library.artistItemList.observeValue()
-    val savedArtists = remember(stars, allArtists) {
-        if (stars.isEmpty()) emptyList() else allArtists.orEmpty().filter { it.title?.lowercase() in stars }
-    }
-    val playlists = favoritePlaylists()
-    val pinned = if (isPlaylistFavorite(null)) smartFavorites().takeIf { it.songList.isNotEmpty() } else null
-    val savedPlaylists = remember(pinned, playlists) { listOfNotNull(pinned) + playlists }
+    val savedArtists = savedArtists()
+    val savedPlaylists = savedPlaylists()
     val mixes = remember(feed) { personalMixes(feed) }
     val (songsTitle, songs) = homeShelf(R.string.home_songs_you_might_like, feed.suggestions,
         R.string.lb_songs, feed.remote?.picks)
@@ -82,7 +77,7 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             HomeTrackCards(feed.recentlyPlayed)
         }
         homeSection(R.string.home_made_for_you, mixes.isNotEmpty()) {
-            CardShelf { width ->
+            HomePortraitShelf(fraction = .665f) { width ->
                 items(mixes) { mix -> MixCard(mix, width) }
             }
         }
@@ -135,9 +130,9 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
         homeSection(R.string.home_new_faces, feed.newFaces.isNotEmpty()) {
             ArtistShelf(feed.newFaces)
         }
-        feed.recommendations.replays.firstOrNull()?.let { period ->
+        feed.recommendations.replays.takeIf { it.isNotEmpty() }?.let { periods ->
             homeSection(R.string.replay_title, onAction = { open(Route(Page.REPLAY)) }) {
-                ReplayCard(period) { open(Route(Page.REPLAY)) }
+                ReplayShelf(periods)
             }
         }
         homeSection(R.string.home_rediscover, feed.rediscover.isNotEmpty()) {
@@ -155,4 +150,20 @@ internal fun LibraryData.favoriteTracks(): List<androidx.media3.common.MediaItem
         playlists?.find { it.playlist.name == "favourite" }?.mediaItems.orEmpty()
             .mapNotNull { tracks[it.mediaItemId.toString()] }
     }
+}
+
+@Composable
+internal fun LibraryActions.savedArtists(): List<Store.Artist> {
+    val stars = starredArtists()
+    val artists = library.artistItemList.observeValue()
+    return remember(stars, artists) {
+        if (stars.isEmpty()) emptyList() else artists.orEmpty().filter { it.title?.lowercase() in stars }
+    }
+}
+
+@Composable
+internal fun LibraryActions.savedPlaylists(): List<Store.Playlist> {
+    val playlists = favoritePlaylists()
+    val pinned = if (isPlaylistFavorite(null)) smartFavorites().takeIf { it.songList.isNotEmpty() } else null
+    return remember(pinned, playlists) { listOfNotNull(pinned) + playlists }
 }

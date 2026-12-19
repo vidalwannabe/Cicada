@@ -68,9 +68,9 @@ internal fun <T : Store.Item> List<T>?.resolve(route: Route): T? {
 @Composable
 internal fun LibraryActions.DetailPage(route: Route, back: () -> Unit) {
     when (route.page) {
-        Page.MOODS, Page.DECADES, Page.RECENT -> error("Handled by the library host")
+        Page.MOODS, Page.DECADES, Page.RECENT, Page.RECENTLY_ADDED -> error("Handled by the library host")
         Page.SMART, Page.SMART_LIST -> SmartPage(route, back)
-        Page.REPLAY -> ReplayPage(back)
+        Page.REPLAY -> ReplayPage(back, route.id?.toIntOrNull() ?: 0)
         Page.ALBUM -> {
             val album = library.albumItemList.observeValue().resolve(route)
             if (album == null) MissingItem(back) else {
@@ -114,6 +114,7 @@ internal fun LibraryActions.DetailPage(route: Route, back: () -> Unit) {
             else LibraryPage(stringResource(R.string.details), back, compact = true) { TrackDetails(track) }
         }
         Page.PLAYLISTS, Page.ARTISTS, Page.ALBUMS, Page.SONGS, Page.GENRES,
+        Page.ALBUM_ARTISTS, Page.FAVORITE_ARTISTS, Page.FAVORITE_ALBUMS, Page.FAVORITE_PLAYLISTS,
         Page.YEARS, Page.FILESYSTEM, Page.FOLDERS -> CategoryPage(route.page, back)
     }
 }
