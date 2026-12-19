@@ -43,7 +43,7 @@ import com.vidalwannabe.cicada.ui.compose.player.PlayerHost
 
 internal class SystemBarOverrides {
     var playerDark by mutableStateOf(false)
-    var artistDarkStatus by mutableStateOf(false)
+    var darkArtistOwner by mutableStateOf<Any?>(null)
 }
 
 internal val LocalSystemBarOverrides = staticCompositionLocalOf<SystemBarOverrides?> { null }
@@ -112,7 +112,7 @@ internal fun CicadaApp(activity: MainActivity) = CicadaTheme {
     val lightStatus = when {
         settings -> !darkTheme
         systemBars.playerDark -> false
-        systemBars.artistDarkStatus -> false
+        systemBars.darkArtistOwner != null -> false
         else -> !darkTheme
     }
     val lightNav = when {

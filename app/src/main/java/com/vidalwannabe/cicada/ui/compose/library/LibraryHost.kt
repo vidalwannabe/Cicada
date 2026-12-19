@@ -166,7 +166,11 @@ internal fun LibraryHost(
                         } else if (route.page.categoryTitle != null && route.page != Page.SMART && route.page != Page.REPLAY) {
                             actions.CategoryPage(route.page, back, backEnabled && path == stack)
                         } else {
-                            CompositionLocalProvider(LocalRecommendations provides feed.recommendations) {
+                            CompositionLocalProvider(
+                                LocalRecommendations provides feed.recommendations,
+                                LocalSystemBarOverrides provides LocalSystemBarOverrides.current
+                                    .takeIf { backEnabled && path == stack }
+                            ) {
                                 actions.DetailPage(route, back)
                             }
                         }

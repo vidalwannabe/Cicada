@@ -97,10 +97,14 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
         else Color.Black.copy(.32f), label = "Artist button surface")
     val selection = LocalSongSelection.current
     val darkStatus = !collapsed && !selection.active
-    LocalSystemBarOverrides.current?.let { overrides ->
-        DisposableEffect(overrides, darkStatus) {
-            overrides.artistDarkStatus = darkStatus
-            onDispose { overrides.artistDarkStatus = false }
+    val overrides = LocalSystemBarOverrides.current
+    if (darkStatus && overrides != null) {
+        DisposableEffect(overrides) {
+            val owner = Any()
+            overrides.darkArtistOwner = owner
+            onDispose {
+                if (overrides.darkArtistOwner === owner) overrides.darkArtistOwner = null
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {

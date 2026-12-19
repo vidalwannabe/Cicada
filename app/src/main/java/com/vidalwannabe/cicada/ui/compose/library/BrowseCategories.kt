@@ -26,7 +26,12 @@ private val colors = listOf(0xFF099F97, 0xFF738DEB, 0xFFDC8936, 0xFFE96B8C, 0xFF
 
 private data class Category(val label: String, val route: Route, val art: Cover?, val icon: Int)
 
-internal data class GenreArtCandidate<T>(val artistKey: String?, val coverKey: String, val art: T)
+internal data class GenreArtCandidate<T>(
+    val artistKey: String?,
+    val coverKey: String,
+    val art: T,
+    val portrait: T? = null
+)
 
 internal fun <T> selectUniqueGenreArt(
     genres: List<List<GenreArtCandidate<T>>>,
@@ -44,12 +49,20 @@ internal fun <T> selectUniqueGenreArt(
                 it.value.artistKey?.let(artistCounts::get) ?: 0
             }.thenBy { it.index }
         ).map { it.value }
-        val chosen = ranked.firstOrNull { it.artistKey != null && "a:${it.artistKey}" !in used }
+        val freshArtist = ranked.firstOrNull {
+            it.artistKey != null && "a:${it.artistKey}" !in used &&
+                (it.portrait != null || "c:${it.coverKey}" !in used)
+        }
+        val chosen = freshArtist
+            ?: ranked.firstOrNull { "album:${it.coverKey}" !in used }
             ?: ranked.firstOrNull { "c:${it.coverKey}" !in used }
             ?: candidates.first()
         chosen.artistKey?.let { used += "a:$it" }
-        used += "c:${chosen.coverKey}"
-        chosen.art
+        used += "album:${chosen.coverKey}"
+        freshArtist?.portrait ?: run {
+            used += "c:${chosen.coverKey}"
+            chosen.art
+        }
     }
 }
 
@@ -77,8 +90,8 @@ internal fun LibraryActions.BrowseCategories() {
                         ?.takeIf { it.isNotEmpty() && it != "<unknown>" }
                     val coverKey = track.mediaMetadata.albumTitle?.toString()?.trim()?.lowercase()
                         ?.takeIf { it.isNotEmpty() } ?: track.mediaId
-                    val art = artist?.let { portraits[it]?.portrait() } ?: track.cover()
-                    GenreArtCandidate(artist, coverKey, art)
+                    val portrait = artist?.let { portraits[it]?.portrait() }
+                    GenreArtCandidate(artist, coverKey, track.cover(), portrait)
                 }
             }
             val selected = selectUniqueGenreArt(candidates)
