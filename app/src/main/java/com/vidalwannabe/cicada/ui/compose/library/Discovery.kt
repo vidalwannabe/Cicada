@@ -37,12 +37,26 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
-import com.vidalwannabe.cicada.ui.compose.Artwork
 import com.vidalwannabe.cicada.ui.compose.cover
 import com.vidalwannabe.cicada.ui.compose.coverModel
-import com.vidalwannabe.cicada.ui.compose.musicTap
 import com.vidalwannabe.cicada.ui.compose.observeValue
 import com.vidalwannabe.cicada.ui.compose.portrait
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.LibrarySpacing
+import com.vidalwannabe.cicada.designsystem.layouts.Layout
+import com.vidalwannabe.cicada.designsystem.layouts.libraryGridColumns
+import com.vidalwannabe.cicada.designsystem.layouts.SnappingShelf
+import com.vidalwannabe.cicada.designsystem.layouts.CardShelf
+import com.vidalwannabe.cicada.designsystem.navigation.LocalHeaderInset
+import com.vidalwannabe.cicada.designsystem.effects.coverBlur
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.indicators.MusicEmpty
+import com.vidalwannabe.cicada.designsystem.components.rows.DividerLine
+import com.vidalwannabe.cicada.designsystem.components.cards.GridCoverShape
+import com.vidalwannabe.cicada.designsystem.components.cards.CardCaption
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicIconButton
+import com.vidalwannabe.cicada.designsystem.components.artwork.Artwork
 
 @Composable
 internal fun LibraryActions.NewMusic(feed: HomeFeed) {
@@ -114,7 +128,7 @@ internal fun LibraryActions.Recent(feed: HomeFeed) {
         return
     }
     LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = LocalHeaderInset.current,
+        horizontalArrangement = Arrangement.spacedBy(LibrarySpacing.gridGap), contentPadding = PaddingValues(top = LocalHeaderInset.current,
             start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 16.dp)) {
         items(tracks.size, key = { tracks[it].mediaId }) { index -> TrackRow(tracks, index, Layout.GRID) }
     }
@@ -144,7 +158,7 @@ internal fun LibraryActions.StationBrowser(engine: Recommendations, moods: Boole
                 stringResource(if (moods) R.string.radio_mood_empty else R.string.radio_decade_empty))
         } else LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
             contentPadding = PaddingValues(top = LocalHeaderInset.current, start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(LibrarySpacing.gridGap), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items(stations.size) { index ->
                 val station = stations[index]
                 StationCard(station, Modifier.fillMaxWidth()) { tune(station) }

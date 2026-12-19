@@ -61,6 +61,32 @@ internal class ListeningHistory private constructor(private val app: Context) {
         }
     }
 
+    suspend fun importEvents(events: List<Listen>) = withContext(storage) {
+        if (events.isEmpty()) return@withContext
+        db.beginTransaction()
+        try {
+            db.compileStatement("INSERT OR IGNORE INTO listens VALUES(?,?,?,?,?,?,?,?)").use { insert ->
+                for (event in events) {
+                    val (day, hour) = event.localStart()
+                    insert.bindLong(1, event.session)
+                    insert.bindString(2, event.track)
+                    insert.bindLong(3, event.started)
+                    insert.bindLong(4, day.toLong())
+                    insert.bindLong(5, hour.toLong())
+                    insert.bindLong(6, event.millis)
+                    insert.bindLong(7, if (event.qualified) 1L else 0L)
+                    insert.bindLong(8, if (event.skipped) 1L else 0L)
+                    insert.executeInsert()
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        profile = null
+        changes.update { it + 1 }
+    }
+
     suspend fun snapshot(): Profile = withContext(storage) {
         try {
             val index = profile ?: loadProfile().also { profile = it }

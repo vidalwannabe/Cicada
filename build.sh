@@ -1,9 +1,14 @@
 #!/bin/bash
 set -e
-case "${1:-}" in
-  --no-install|"") ;;
-  *) echo "Uso: ./build.sh [--no-install]" >&2; exit 1 ;;
-esac
+install_apk=true
+gradle_args=(-Pcicada.skipR8=true)
+for option in "$@"; do
+  case "$option" in
+    --no-install) install_apk=false ;;
+    --r8) gradle_args=() ;;
+    *) echo "Uso: ./build.sh [--no-install] [--r8]" >&2; exit 1 ;;
+  esac
+done
 cd "$(dirname "$0")"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.local/opt/jdk-17}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -24,7 +29,7 @@ export ORG_GRADLE_PROJECT_CICADA_RELEASE_STORE_PASSWORD="$(prop storePassword)"
 export ORG_GRADLE_PROJECT_CICADA_RELEASE_KEY_ALIAS="$(prop keyAlias)"
 export ORG_GRADLE_PROJECT_CICADA_RELEASE_KEY_PASSWORD="$(prop keyPassword)"
 
-./gradlew --max-workers=2 --no-daemon :app:assembleRelease
+./gradlew --max-workers=2 --no-daemon "${gradle_args[@]}" :app:assembleRelease
 dir=app/build/outputs/apk/release
 # Use o nome produzido pelo Gradle, inclusive quando versionName é calculado.
 version=$(awk -F'"' '$2 == "versionName" { print $4; exit }' "$dir/output-metadata.json")
@@ -33,7 +38,7 @@ mv "$dir/Cicada-${version}-universal-release.apk" "$APK"
 
 echo "APK gerado em $PWD/$APK"
 
-if [[ ${1:-} == --no-install ]]; then
+if [[ $install_apk == false ]]; then
   exit 0
 fi
 

@@ -13,6 +13,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
+internal data class ReplayAlbum(val id: Long?, val title: String)
+
 internal data class Replay(
     val year: Int,
     val month: Int?,
@@ -20,7 +22,7 @@ internal data class Replay(
     val millis: Long,
     val topTracks: List<MediaItem>,
     val topArtists: List<String>,
-    val topAlbums: List<String>,
+    val topAlbums: List<ReplayAlbum>,
     val topGenres: List<String>,
     val activeDays: Int
 )
@@ -75,22 +77,30 @@ private class Catalog(
 
     fun replay(period: Period): Replay {
         val artists = HashMap<String, Int>()
-        val albums = HashMap<String, Int>()
+        val albums = HashMap<ReplayAlbum, Int>()
         val genres = HashMap<String, Int>()
         fun MutableMap<String, Int>.add(name: String, count: Int) {
             if (name.isNotBlank()) this[name] = (this[name] ?: 0) + count
         }
         for ((id, count) in period.top) {
             val song = songs[id] ?: continue
-            artists.add(song.artist, count)
-            albums.add(song.album, count)
+            val extra = items[id]?.mediaMetadata?.extras
+            val credits = extra?.getStringArray("Artists")
+            if (credits.isNullOrEmpty()) artists.add(song.artist, count)
+            else credits.forEach { artists.add(it, count) }
+            if (song.album.isNotBlank()) {
+                val album = ReplayAlbum(extra?.takeIf { it.containsKey("AlbumId") }?.getLong("AlbumId"), song.album)
+                albums[album] = (albums[album] ?: 0) + count
+            }
             for (name in song.genres) genres.add(name, count)
         }
         fun Map<String, Int>.top(limit: Int) = entries.sortedWith(
             compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }
         ).take(limit).map { it.key }
         return Replay(period.year, period.month, period.plays, period.millis,
-            period.top.top(100).mapNotNull(items::get), artists.top(10), albums.top(10),
+            period.top.top(100).mapNotNull(items::get), artists.top(10),
+            albums.entries.sortedWith(compareByDescending<Map.Entry<ReplayAlbum, Int>> { it.value }
+                .thenBy { it.key.title }.thenBy { it.key.id }).take(10).map { it.key },
             genres.top(10), period.activeDays)
     }
 }
@@ -161,6 +171,12 @@ internal class Recommendations private constructor(
             val stats = profile.usage.toMutableMap()
             // The legacy counters already include qualified events. Never double-count or invent dates for Replay.
             for ((id, plays) in preferences) {
+                if (id.startsWith(UNLOGGED_SKIPS) && plays is Long && plays > 0) {
+                    val track = id.removePrefix(UNLOGGED_SKIPS)
+                    val usage = stats[track] ?: Usage()
+                    stats[track] = usage.copy(skips = (usage.skips + plays).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                    continue
+                }
                 if (plays !is Int || plays <= 0) continue
                 val usage = stats[id] ?: Usage()
                 if (plays > usage.plays) stats[id] = usage.copy(

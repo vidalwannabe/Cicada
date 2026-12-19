@@ -1,6 +1,9 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils
+import com.vidalwannabe.cicada.ui.isLocal
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -24,6 +27,23 @@ class LibraryNavigationTest {
         val renamed = MediaStoreUtils.Playlist(8, "Renamed", mutableListOf())
         val sameTitle = MediaStoreUtils.Playlist(10, "Original", mutableListOf())
         assertSame(renamed, listOf(sameTitle, renamed).resolve(original.route()))
+    }
+
+    @Test
+    fun localPlaylistDoesNotShadowBuiltInOrImportedLists() {
+        val local = MediaStoreUtils.Playlist(-4, "Mix", mutableListOf())
+        val others = listOf(-1L, -2L, FAVORITES_PLAYLIST_ID, 4L).map {
+            MediaStoreUtils.Playlist(it, "Mix", mutableListOf())
+        }
+        assertTrue(local.isLocal)
+        others.forEach { assertFalse(it.isLocal) }
+        assertSame(local, (others + local).resolve(local.route()))
+    }
+
+    @Test
+    fun replayGenreResolvesByNameWithoutMediaStoreId() {
+        val genre = MediaStoreUtils.Genre(27, "Rock", mutableListOf())
+        assertSame(genre, listOf(genre).resolve(Route(Page.GENRE, title = "rock")))
     }
 
     @Test

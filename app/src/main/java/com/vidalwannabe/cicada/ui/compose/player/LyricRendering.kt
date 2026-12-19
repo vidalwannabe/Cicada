@@ -17,11 +17,13 @@ import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vidalwannabe.cicada.designsystem.CicadaMotion
 import com.vidalwannabe.cicada.logic.utils.LrcUtils.Label
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Lyric
-import com.vidalwannabe.cicada.ui.compose.musicTypography
 import kotlin.math.sin
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.LyricsMotion
+import com.vidalwannabe.cicada.designsystem.components.player.PlayerLayout
+import com.vidalwannabe.cicada.designsystem.components.player.playerPrimary
 
 /** A timed word can cross a line break. Measure the actual glyph extents once
  * per text layout instead of allocating styled strings at display frame rate. */
@@ -95,28 +97,24 @@ internal fun Verse(
     line: Lyric, alignEnd: Boolean, selected: Boolean, position: State<Long>
 ) {
     val screen = LocalConfiguration.current
-    val font = when {
-        line.startTimestamp == null -> 23.sp
-        line.label == Label.Background -> 22.sp
-        screen.screenHeightDp < 500 -> 26.sp
-        else -> (screen.screenWidthDp * .085f).coerceIn(27f, 34f).sp
-    }
+    val font = PlayerLayout.verseSize(line.startTimestamp != null, line.label == Label.Background,
+        screen.screenHeightDp, screen.screenWidthDp)
     var measured by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
     val mask = if (line.wordTimestamps.isNotEmpty()) animateFloatAsState(
-        if (selected) 1f else 0f, tween(CicadaMotion.LYRIC_FOCUS_MS), label = "Word emphasis"
+        if (selected) 1f else 0f, LyricsMotion.focus, label = "Word emphasis"
     ) else null
     val timed = selected && mask != null
     val parts = if (timed) remember(line, measured) { measured?.runs(line).orEmpty() } else emptyList()
     val alignment = if (alignEnd) TextAlign.End else TextAlign.Start
     Text(line.content, Modifier.fillMaxWidth().then(if (mask != null && parts.isNotEmpty())
         Modifier.reveal(parts, position, mask) else Modifier),
-        color = if (timed && measured == null) primary.copy(WAITING_INK) else primary,
+        color = if (timed && measured == null) playerPrimary.copy(WAITING_INK) else playerPrimary,
         fontSize = font, lineHeight = font * 1.21f, style = musicTypography.headlineLarge,
         letterSpacing = (-.52).sp, textAlign = alignment,
         onTextLayout = { if (line.wordTimestamps.isNotEmpty()) measured = it })
     if (line.translationContent.isNotBlank()) {
         Text(line.translationContent, Modifier.fillMaxWidth().padding(top = 5.dp),
-            primary.copy(.79f), style = musicTypography.titleLarge, textAlign = alignment)
+            playerPrimary.copy(.79f), style = musicTypography.titleLarge, textAlign = alignment)
     }
 }
 

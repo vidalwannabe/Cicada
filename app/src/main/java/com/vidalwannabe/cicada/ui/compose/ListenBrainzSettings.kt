@@ -1,14 +1,11 @@
 package com.vidalwannabe.cicada.ui.compose
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,6 +15,11 @@ import com.vidalwannabe.cicada.logic.utils.ListenBrainz
 import com.vidalwannabe.cicada.ui.MainActivity
 import java.text.DateFormat
 import java.util.Date
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.inputs.MusicField
+import com.vidalwannabe.cicada.designsystem.components.preferences.SwitchRow
+import com.vidalwannabe.cicada.designsystem.components.preferences.PreferenceGroup
 
 @Composable
 internal fun ListenBrainzSettings(activity: MainActivity) {
@@ -27,27 +29,26 @@ internal fun ListenBrainzSettings(activity: MainActivity) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.lb_intro), Modifier.padding(horizontal = 4.dp),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(Modifier.fillMaxWidth().background(colorResource(R.color.contrast_cardBackground),
-            RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (profile.user.isEmpty()) {
-            MusicField(username, { username = it.take(100) }, stringResource(R.string.lb_user),
-                Modifier.fillMaxWidth(), onSubmit = { if (username.isNotBlank() && !profile.busy) service.refresh(true, username.trim()) })
-            ActionLabel(R.string.lb_connect, username.isNotBlank() && !profile.busy) { service.refresh(true, username.trim()) }
-        } else {
-            Text(profile.user, style = MaterialTheme.typography.titleLarge)
-            SwitchRow(R.string.lb_enabled, null, profile.enabled, service::enable)
-            if (profile.enabled) {
-                if (profile.updated > 0) {
-                    Text(stringResource(R.string.lb_updated, DateFormat.getDateTimeInstance(
-                        DateFormat.SHORT, DateFormat.SHORT).format(Date(profile.updated))))
-                    val total = (ListenBrainz.mixKeys + "recommendations").sumOf { profile.rows[it].orEmpty().size }
-                    Text(stringResource(R.string.lb_counts, profile.rows["recent"].orEmpty().size, total))
-                    if (total == 0 && !profile.busy) Text(stringResource(R.string.lb_empty))
-                }
-                ActionLabel(R.string.lb_refresh, !profile.busy) { service.refresh(true) }
-            } else Text(stringResource(R.string.lb_local))
-            ActionLabel(R.string.lb_disconnect, true, destructive = true) { service.disconnect(); username = "" }
-        }
+        PreferenceGroup {
+            if (profile.user.isEmpty()) {
+                MusicField(username, { username = it.take(100) }, stringResource(R.string.lb_user),
+                    Modifier.fillMaxWidth(), onSubmit = { if (username.isNotBlank() && !profile.busy) service.refresh(true, username.trim()) })
+                ActionLabel(R.string.lb_connect, username.isNotBlank() && !profile.busy) { service.refresh(true, username.trim()) }
+            } else {
+                Text(profile.user, style = MaterialTheme.typography.titleLarge)
+                SwitchRow(R.string.lb_enabled, null, profile.enabled, service::enable)
+                if (profile.enabled) {
+                    if (profile.updated > 0) {
+                        Text(stringResource(R.string.lb_updated, DateFormat.getDateTimeInstance(
+                            DateFormat.SHORT, DateFormat.SHORT).format(Date(profile.updated))))
+                        val total = (ListenBrainz.mixKeys + "recommendations").sumOf { profile.rows[it].orEmpty().size }
+                        Text(stringResource(R.string.lb_counts, profile.rows["recent"].orEmpty().size, total))
+                        if (total == 0 && !profile.busy) Text(stringResource(R.string.lb_empty))
+                    }
+                    ActionLabel(R.string.lb_refresh, !profile.busy) { service.refresh(true) }
+                } else Text(stringResource(R.string.lb_local))
+                ActionLabel(R.string.lb_disconnect, true, destructive = true) { service.disconnect(); username = "" }
+            }
         }
         if (profile.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 4.dp))
         profile.error?.let {

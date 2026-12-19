@@ -18,8 +18,9 @@
     <color name="music_control">#FF1C1C1E</color>
     <color name="music_search">#FF1C1C1E</color>
     <color name="music_menu">#FA2B2B2E</color>
-    <color name="music_glass">#AF252527</color>
-    <color name="music_tabs">#BB060609</color>
+    <color name="music_glass">#B9252527</color>
+    <color name="music_tabs">#C6030305</color>
+    <color name="music_header_glass">#BB060609</color>
     <color name="music_placeholder">#343438</color>
     <color name="music_placeholder_note">#56565D</color>
 

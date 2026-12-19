@@ -1,0 +1,22 @@
+<resources>
+    <string name="sym_title">Importar dados</string>
+    <string name="sym_summary">Backup do Symfonium</string>
+    <string name="sym_hint">Escolha um backup do Symfonium. Apenas os dados de escuta locais serão lidos. Se estiverem acessíveis, não é preciso informar a senha.</string>
+    <string name="sym_pick">Escolher backup</string>
+    <string name="sym_songs">Músicas favoritas</string>
+    <string name="sym_albums">Álbuns favoritos</string>
+    <string name="sym_artists">Artistas favoritos</string>
+    <string name="sym_plays">Contagens de reprodução</string>
+    <string name="sym_skips">Contagens de pulos</string>
+    <string name="sym_history">Histórico com datas das contagens selecionadas</string>
+    <string name="sym_resume">Pontos de retomada nos menus das músicas</string>
+    <string name="sym_resume_at">Retomar em %1$d:%2$02d</string>
+    <string name="sym_missing">%1$d com correspondência · %2$d sem correspondência</string>
+    <string name="sym_merge">Os favoritos e as reproduções atuais serão mantidos. Histórico e contagens serão combinados sem duplicar as mesmas escutas. Itens sem correspondência serão ignorados.</string>
+    <string name="sym_apply">Importar seleção</string>
+    <string name="sym_done">Importação concluída.</string>
+    <string name="sym_load_library">Aguarde o carregamento da biblioteca e escolha o backup novamente.</string>
+    <string name="sym_invalid">Não foi possível ler o backup. Escolha um backup compatível do Symfonium com músicas locais.</string>
+    <string name="sym_protected">Os dados de escuta estão criptografados. A importação exige dados de usuário legíveis.</string>
+    <string name="sym_write_error">Importação incompleta. Você pode tentar novamente com o mesmo arquivo.</string>
+</resources>

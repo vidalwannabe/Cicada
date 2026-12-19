@@ -75,6 +75,6 @@ internal class PlayCounts(context: Context, private val handler: Handler) {
         fun lastPlayedAt(snapshot: Map<String, *>, mediaId: String): Long =
             (snapshot[lastPlayedKey(mediaId)] as? Long ?: 0L).coerceAtLeast(0L)
 
-        private fun lastPlayedKey(mediaId: String) = "last_played:$mediaId"
+        internal fun lastPlayedKey(mediaId: String) = "last_played:$mediaId"
     }
 }

@@ -1,10 +1,6 @@
 package com.vidalwannabe.cicada.ui.compose
 
 import android.content.Intent
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.provider.DocumentsContract
@@ -15,13 +11,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import com.vidalwannabe.cicada.ui.compose.library.Disclosure
 import com.vidalwannabe.cicada.ui.compose.library.AUDIO_ANALYSIS
 import com.vidalwannabe.cicada.core.catalog.BRAINZ_METADATA
 import androidx.compose.foundation.layout.*
@@ -36,14 +29,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -60,12 +51,26 @@ import com.vidalwannabe.cicada.logic.getStringStrict
 import com.vidalwannabe.cicada.logic.hasScopedStorageWithMediaTypes
 import com.vidalwannabe.cicada.logic.utils.LocalLyrics
 import com.vidalwannabe.cicada.ui.MainActivity
-import com.vidalwannabe.cicada.ui.compose.library.PageMargin
-import com.vidalwannabe.cicada.ui.compose.library.SelectionMark
 import kotlin.math.roundToInt
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.navigation.NavigationPages
+import com.vidalwannabe.cicada.designsystem.navigation.MusicHeader
+import com.vidalwannabe.cicada.designsystem.effects.recordBackdrop
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.foundation.CicadaColors
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.inputs.MusicField
+import com.vidalwannabe.cicada.designsystem.components.menus.CicadaMenu
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuAction
+import com.vidalwannabe.cicada.designsystem.components.rows.SelectionMark
+import com.vidalwannabe.cicada.designsystem.components.preferences.PreferenceRow
+import com.vidalwannabe.cicada.designsystem.components.preferences.SwitchRow
+import com.vidalwannabe.cicada.designsystem.components.preferences.PreferenceSlider
+import com.vidalwannabe.cicada.designsystem.components.artwork.drawablePainter
 
 private enum class SettingsPage(@StringRes val title: Int) {
     Main(R.string.home_menu_settings),
+    Import(R.string.sym_title),
     Suggestions(R.string.lb_title),
     Appearance(R.string.settings_category_appearance),
     Library(R.string.settings_library),
@@ -100,7 +105,7 @@ internal fun Settings(activity: MainActivity, active: Boolean, origin: String, c
         }
     }
     BackHandler(enabled = active, onBack = navigateBack)
-    val background = colorResource(R.color.contrast_listBackground)
+    val background = CicadaColors.groupedBackground
     NavigationPages(page, { if (it == SettingsPage.Blacklist) 2 else if (it == SettingsPage.Main) 0 else 1 },
         background) { screen ->
         val layer = rememberGraphicsLayer()
@@ -132,7 +137,7 @@ internal fun Settings(activity: MainActivity, active: Boolean, origin: String, c
                 when (screen) {
                     SettingsPage.Main -> item {
                         Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp))
-                            .background(colorResource(R.color.contrast_cardBackground))) {
+                            .background(CicadaColors.card)) {
                             val entries = listOf(
                                 Triple(SettingsPage.Appearance, R.string.settings_appearance_summary, R.drawable.ic_palette),
                                 Triple(SettingsPage.Library, R.string.music_folders, R.drawable.ic_folder),
@@ -140,6 +145,7 @@ internal fun Settings(activity: MainActivity, active: Boolean, origin: String, c
                                 Triple(SettingsPage.Tags, R.string.tag_summary, R.drawable.ic_genres),
                                 Triple(SettingsPage.Audio, R.string.settings_player_options_summary, R.drawable.ic_headphones),
                                 Triple(SettingsPage.Suggestions, R.string.lb_summary, R.drawable.ic_library_link_icon_artists),
+                                Triple(SettingsPage.Import, R.string.sym_summary, R.drawable.ic_folder),
                                 Triple(SettingsPage.About, R.string.settings_about_cicada, R.drawable.ic_info)
                             )
                             entries.forEachIndexed { index, (target, summary, icon) ->
@@ -149,10 +155,11 @@ internal fun Settings(activity: MainActivity, active: Boolean, origin: String, c
                             }
                         }
                     }
+                    SettingsPage.Import -> item { SymfoniumSettings(activity) }
                     SettingsPage.Suggestions -> item { ListenBrainzSettings(activity) }
                     SettingsPage.Appearance -> {
                         category(R.string.settings_preference_category_application)
-                        item { ThemeSetting(prefs) }
+                        item { ThemeSetting(prefs, activity::recreate) }
                     }
                     SettingsPage.Library -> {
                         category(R.string.music_folders)
@@ -207,50 +214,6 @@ private fun LazyListScope.category(@StringRes title: Int) = item {
 }
 
 @Composable
-internal fun PreferenceRow(
-    title: String,
-    modifier: Modifier = Modifier,
-    summary: String? = null,
-    icon: Int? = null,
-    onClick: (() -> Unit)? = null,
-    trailing: @Composable () -> Unit = {}
-) {
-    Row(
-        Modifier.fillMaxWidth().then(if (icon == null) Modifier.padding(horizontal = PageMargin - 4.dp)
-            .clip(RoundedCornerShape(12.dp)) else Modifier)
-            .background(colorResource(R.color.contrast_cardBackground)).then(modifier)
-            .then(if (onClick == null) Modifier else Modifier.musicTap(scale = .984f, onClick = onClick))
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            val tint = when (icon) {
-                R.drawable.ic_palette -> Color(0xFF5856D6)
-                R.drawable.ic_manufacturing -> Color(0xFF007AFF)
-                R.drawable.ic_genres -> Color(0xFFFF9500)
-                R.drawable.ic_headphones -> MaterialTheme.colorScheme.primary
-                R.drawable.ic_library_link_icon_artists -> Color(0xFF24836D)
-                else -> Color(0xFF73737B)
-            }
-            Icon(painterResource(icon), null, Modifier.padding(end = 12.dp).size(32.dp)
-                .background(tint, RoundedCornerShape(8.dp)).padding(5.dp), tint = Color.White)
-        }
-        Column(Modifier.weight(1f).animateContentSize(tween(190, easing = MusicEase))) {
-            Text(title, style = musicTypography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            if (summary != null) {
-                Text(summary, Modifier.padding(top = 2.dp), fontSize = 14.sp, lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (onClick != null) {
-            Spacer(Modifier.width(8.dp))
-            Disclosure()
-        }
-        trailing()
-    }
-}
-
-@Composable
 internal fun <T> preferenceValue(prefs: SharedPreferences, key: String, read: () -> T): State<T> {
     val latestRead by rememberUpdatedState(read)
     val state = remember(prefs, key) { mutableStateOf(read()) }
@@ -273,18 +236,7 @@ internal fun PreferenceSwitch(prefs: SharedPreferences, key: String, title: Int,
 }
 
 @Composable
-internal fun SwitchRow(title: Int, summary: Int?, checked: Boolean, change: (Boolean) -> Unit) {
-    PreferenceRow(
-        title = stringResource(title),
-        summary = summary?.let { stringResource(it) },
-        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = change)
-    ) {
-        MusicSwitch(checked)
-    }
-}
-
-@Composable
-private fun ThemeSetting(prefs: SharedPreferences) {
+private fun ThemeSetting(prefs: SharedPreferences, recreate: () -> Unit) {
     val names = stringArrayResource(R.array.theme_switch)
     val values = stringArrayResource(R.array.theme_switch_val)
     val theme by preferenceValue(prefs, "theme_mode") { prefs.getStringStrict("theme_mode", "0") }
@@ -297,12 +249,10 @@ private fun ThemeSetting(prefs: SharedPreferences) {
                 MenuAction(text = { Text(name) }, checked = theme == values[index], onClick = {
                     expanded = false
                     val mode = values[index]
-                    prefs.edit { putString("theme_mode", mode) }
-                    AppCompatDelegate.setDefaultNightMode(when (mode) {
-                        "1" -> AppCompatDelegate.MODE_NIGHT_YES
-                        "2" -> AppCompatDelegate.MODE_NIGHT_NO
-                        else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                    })
+                    if (mode != theme) {
+                        prefs.edit { putString("theme_mode", mode) }
+                        recreate()
+                    }
                 }, showDivider = index < names.lastIndex)
             }
         }
@@ -343,38 +293,8 @@ private fun DurationFilter(prefs: SharedPreferences) {
     val stored by preferenceValue(prefs, key) { prefs.getIntStrict(key, default) }
     var changing by remember { mutableFloatStateOf(stored.toFloat()) }
     LaunchedEffect(stored) { changing = stored.toFloat() }
-    Column(Modifier.padding(horizontal = PageMargin - 4.dp)
-        .background(colorResource(R.color.contrast_cardBackground), RoundedCornerShape(12.dp))
-        .padding(top = 14.dp, bottom = 4.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(stringResource(R.string.settings_mediastore_filter), Modifier.weight(1f),
-                fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface)
-            Text(changing.roundToInt().toString(), Modifier.padding(start = 16.dp),
-                fontSize = 15.sp, color = colorResource(R.color.md_theme_onSurfaceVariant))
-        }
-        val label = stringResource(R.string.settings_mediastore_filter)
-        Slider(
-            value = changing,
-            onValueChange = { changing = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).semantics { contentDescription = label },
-            thumb = {
-                Box(Modifier.size(28.dp).graphicsLayer { shadowElevation = 4.dp.toPx(); shape = androidx.compose.foundation.shape.CircleShape }
-                    .background(Color.White, androidx.compose.foundation.shape.CircleShape))
-            },
-            track = { state ->
-                val active = MaterialTheme.colorScheme.primary
-                val rest = MaterialTheme.colorScheme.onSurface.copy(.16f)
-                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(rest)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(state.value / 120f).background(active))
-                }
-            },
-            valueRange = 0f..120f,
-            onValueChangeFinished = { prefs.edit { putInt(key, changing.roundToInt()) } }
-        )
-    }
+    PreferenceSlider(stringResource(R.string.settings_mediastore_filter), changing, 120f,
+        change = { changing = it }, finish = { prefs.edit { putInt(key, changing.roundToInt()) } })
 }
 
 @Composable
@@ -444,7 +364,7 @@ private fun BlacklistSettings(activity: MainActivity, prefs: SharedPreferences, 
             val checked = path in blacklist
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = 2.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(colorResource(R.color.contrast_cardBackground))
+                    .clip(RoundedCornerShape(12.dp)).background(CicadaColors.card)
                     .toggleable(checked, role = Role.Checkbox) { enabled ->
                     val current = prefs.getStringSetStrict("folderFilter", null).orEmpty()
                     prefs.edit { putStringSet("folderFilter", if (enabled) current + path else current - path) }
@@ -472,7 +392,7 @@ private fun AboutCard(activity: MainActivity) {
     Card(
         Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = 12.dp),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = colorResource(R.color.contrast_cardBackground))
+        colors = CardDefaults.cardColors(containerColor = CicadaColors.card)
     ) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {

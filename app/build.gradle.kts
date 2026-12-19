@@ -55,7 +55,7 @@ android {
         applicationId = "com.vidalwannabe.cicada"
         minSdk = 31
         targetSdk = 36
-        versionCode = 24
+        versionCode = 25
         versionName = "0.$versionCode"
         buildConfigField(
             "String",
@@ -96,8 +96,9 @@ android {
     buildTypes {
         release {
             if (releaseType != "Profile") {
-                isMinifyEnabled = true
-                isShrinkResources = true
+                val useR8 = !providers.gradleProperty("cicada.skipR8").orNull.toBoolean()
+                isMinifyEnabled = useR8
+                isShrinkResources = useR8
                 proguardFiles(
                     getDefaultProguardFile("proguard-android-optimize.txt"),
                     "proguard-rules.pro"
@@ -182,7 +183,6 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.2.0-beta01")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0-alpha12")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0-alpha12")
-    implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-exoplayer-midi:$media3Version")
     implementation("androidx.media3:media3-session:$media3Version")

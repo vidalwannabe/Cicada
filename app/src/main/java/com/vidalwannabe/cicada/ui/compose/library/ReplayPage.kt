@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +25,17 @@ import com.vidalwannabe.cicada.ui.compose.*
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.HomePortraitShelf
+import com.vidalwannabe.cicada.designsystem.layouts.PortraitShelf
+import com.vidalwannabe.cicada.designsystem.navigation.LocalHeaderInset
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.indicators.MusicEmpty
+import com.vidalwannabe.cicada.designsystem.components.rows.DividerLine
+import com.vidalwannabe.cicada.designsystem.components.cards.CardLabelStyle
+import com.vidalwannabe.cicada.designsystem.components.cards.PortraitShape
+import com.vidalwannabe.cicada.designsystem.components.artwork.Artwork
 
 private val Replay.key get() = year * 100 + (month ?: 0)
 private fun Replay.label() = if (month == null) year.toString() else
@@ -54,11 +66,11 @@ internal fun LibraryActions.ReplayCard(replay: Replay, onClick: () -> Unit) {
 
 @Composable
 internal fun LibraryActions.ReplayShelf(periods: List<Replay>) {
-    HomePortraitShelf(fraction = .665f) { width ->
+    HomePortraitShelf(PortraitShelf.Replay) { width ->
         items(periods, key = { it.key }) { period ->
             val colors = if (period.month == null) listOf(Color(0xff38bde9), Color(0xff3053d5))
                 else listOf(Color(0xffa75ccf), Color(0xff5939b5))
-            Column(Modifier.width(width).clip(RoundedCornerShape(12.dp))
+            Column(Modifier.width(width).clip(PortraitShape)
                 .background(Brush.linearGradient(colors))
                 .musicTap { open(Route(Page.REPLAY, period.key.toString())) }) {
                 Column(Modifier.fillMaxWidth().aspectRatio(1f).padding(width * .08f)) {
@@ -73,7 +85,7 @@ internal fun LibraryActions.ReplayShelf(periods: List<Replay>) {
                 Box(Modifier.fillMaxWidth().background(Color.Black.copy(.22f))
                     .heightIn(min = width / 3).padding(10.dp), Alignment.Center) {
                     Text(period.topArtists.take(6).joinToString(", ").ifBlank { period.label() },
-                        color = Color.White, textAlign = TextAlign.Center, fontSize = 14.sp, lineHeight = 17.sp,
+                        color = Color.White, textAlign = TextAlign.Center, style = CardLabelStyle,
                         maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -106,20 +118,32 @@ internal fun LibraryActions.ReplayPage(back: () -> Unit, initialPeriod: Int) {
                 }
             }
             homeSection(R.string.home_top_songs, replay.topTracks.isNotEmpty()) { TrackShelf(replay.topTracks) }
-            listOf(R.string.lb_artists to replay.topArtists, R.string.lb_albums to replay.topAlbums,
-                R.string.replay_genres to replay.topGenres).forEach { (title, names) ->
-                homeSection(title, names.isNotEmpty()) {
-                    Column(Modifier.padding(horizontal = PageMargin)) {
-                        names.forEachIndexed { index, name ->
-                            Row(Modifier.padding(vertical = 9.dp)) {
-                                Text((index + 1).toString(), Modifier.width(34.dp), color = MaterialTheme.colorScheme.primary)
-                                Text(name, style = musicTypography.bodyLarge)
-                            }
-                            DividerLine()
-                        }
-                    }
-                }
+            homeSection(R.string.lb_artists, replay.topArtists.isNotEmpty()) {
+                Ranking(replay.topArtists, { it }) { openArtist(it) }
             }
+            homeSection(R.string.lb_albums, replay.topAlbums.isNotEmpty()) {
+                Ranking(replay.topAlbums, { it.title }) { open(Route(Page.ALBUM, it.id?.toString(), it.title)) }
+            }
+            homeSection(R.string.replay_genres, replay.topGenres.isNotEmpty()) {
+                Ranking(replay.topGenres, { it }) { open(Route(Page.GENRE, title = it)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> Ranking(entries: List<T>, label: (T) -> String, open: (T) -> Unit) {
+    Column(Modifier.padding(horizontal = PageMargin)) {
+        entries.forEachIndexed { index, entry ->
+            Row(Modifier.fillMaxWidth().musicTap(scale = .985f) { open(entry) }
+                .heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text((index + 1).toString(), Modifier.width(34.dp), color = MaterialTheme.colorScheme.primary)
+                Text(label(entry), Modifier.weight(1f), style = musicTypography.bodyLarge, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
+                Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (index < entries.lastIndex) DividerLine(Modifier.padding(start = 34.dp))
         }
     }
 }

@@ -11,6 +11,13 @@ import java.io.File
 
 /** Disposable, private index. Full comments (including lyrics) are read only for details. */
 internal class FlacCache(context: Context) : Closeable {
+    var hits = 0
+        private set
+    var misses = 0
+        private set
+    var fileNanos = 0L
+        private set
+
     private val indexKeys = setOf(
         "TITLE", "ALBUM", "ALBUMARTIST", "ALBUM ARTIST", "ARTIST", "GENRE", "DATE", "YEAR",
         "COMPOSER", "WRITER", "TRACKNUMBER", "DISCNUMBER", "COMPILATION", "LABEL", "ORGANIZATION", "PUBLISHER"
@@ -42,6 +49,7 @@ internal class FlacCache(context: Context) : Closeable {
             null
         }
         if (cached != null) {
+            hits++
             if (cached == "[]") return FlacTags.EMPTY
             try {
                 val fields = JSONArray(cached)
@@ -50,6 +58,16 @@ internal class FlacCache(context: Context) : Closeable {
                 // Replace an unreadable cache entry from the original file below.
             }
         }
+        misses++
+        val start = System.nanoTime()
+        return try {
+            readFile(audio, mp3, stamp)
+        } finally {
+            fileNanos += System.nanoTime() - start
+        }
+    }
+
+    private fun readFile(audio: File, mp3: Boolean, stamp: String): FlacTags {
         val fields = if (mp3) {
             Id3Tags.read(audio) ?: return FlacTags.EMPTY
         } else {

@@ -33,12 +33,23 @@ interface PlaylistDao {
     @Query("DELETE FROM `$PLAYLIST_TABLE_NAME` WHERE ${Playlist.PLAYLIST_ID_COLUMN} = :playlistId")
     fun removePlaylistById(playlistId: Long): Int
 
-    /**
-     * Get all playlist and their media items.
-     */
+    // Negative IDs below the built-in lists are reserved for Cicada playlists.
+    @Query("SELECT * FROM playlistTable WHERE playlistId < -3 ORDER BY playlistId")
+    fun localPlaylists(): List<Playlist>
+
+    @Query("SELECT mediaItemId FROM playlistMediaItemCrossRef WHERE playlistId = :id ORDER BY rowid")
+    fun orderedTracks(id: Long): List<Long>
+
+    @Insert
+    fun createLocal(playlist: Playlist)
+
+    @Query("UPDATE `$PLAYLIST_TABLE_NAME` SET `${Playlist.NAME_COLUMN}` = :name WHERE `${Playlist.PLAYLIST_ID_COLUMN}` = :playlistId")
+    fun renameLocal(playlistId: Long, name: String): Int
+
+
     @Transaction
-    @Query("SELECT * FROM `$PLAYLIST_TABLE_NAME`")
-    fun getAllPlaylists(): List<PlaylistWithMediaItem>
+    @Query("SELECT * FROM `$PLAYLIST_TABLE_NAME` WHERE playlistId >= -3")
+    fun getBuiltInPlaylists(): List<PlaylistWithMediaItem>
 
     /**
      * Get playlist and its song with given playlist ID.

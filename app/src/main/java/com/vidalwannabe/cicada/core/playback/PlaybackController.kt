@@ -9,9 +9,10 @@ interface PlaybackController {
 
     fun togglePlayback()
     fun next()
-    fun playFrom(items: List<MediaItem>, index: Int)
+    fun playFrom(items: List<MediaItem>, index: Int, positionMs: Long = androidx.media3.common.C.TIME_UNSET)
     fun playAll(items: List<MediaItem>, shuffle: Boolean)
     fun enqueueNext(items: List<MediaItem>)
+    fun enqueueLast(items: List<MediaItem>)
 }
 
 /** Track and transport change independently from the high-frequency position clock. */

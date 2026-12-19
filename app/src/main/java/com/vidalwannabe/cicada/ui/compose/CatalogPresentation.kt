@@ -6,7 +6,20 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -22,6 +35,8 @@ import com.vidalwannabe.cicada.logic.getFile
 import com.vidalwannabe.cicada.logic.utils.FlacReader
 import com.vidalwannabe.cicada.logic.utils.Note
 import com.vidalwannabe.cicada.logic.utils.text
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicTextButton
 
 internal val LocalCatalogEnabled = compositionLocalOf { true }
 
@@ -77,6 +92,57 @@ internal fun catalogInfo(key: CatalogKey?): CatalogInfo? {
             value = repo.info(key, language)
         }
         result
+    }
+}
+
+@Composable
+internal fun AlbumDescription(text: String, online: Boolean, modifier: Modifier = Modifier) {
+    var open by rememberSaveable(text) { mutableStateOf(false) }
+    var clipped by remember(text) { mutableStateOf(false) }
+    var lastLineTop by remember(text) { mutableFloatStateOf(0f) }
+    var labelWidth by remember { mutableIntStateOf(0) }
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.fillMaxWidth().animateContentSize()) {
+        if (open) {
+            Text(text, style = musicTypography.bodyMedium, color = secondary)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                MusicTextButton(R.string.catalog_less) { open = false }
+                Spacer(Modifier.weight(1f))
+                if (online) Text(stringResource(R.string.catalog_source), style = musicTypography.bodySmall,
+                    color = secondary)
+            }
+        } else {
+            val expand = if (clipped || online) Modifier.musicTap(scale = 1f) { open = true } else Modifier
+            Box(Modifier.fillMaxWidth().then(expand)) {
+                // Fade only the last line, reserving the measured width of the localized label.
+                val fade = if (!clipped) Modifier else Modifier
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        val end = (labelWidth + 4.dp.toPx()).coerceAtMost(size.width)
+                        val width = (end + 32.dp.toPx()).coerceAtMost(size.width)
+                        val rtl = layoutDirection == LayoutDirection.Rtl
+                        val x = if (rtl) 0f else size.width - width
+                        val gradient = Brush.horizontalGradient(
+                            listOf(Color.Black, Color.Transparent),
+                            startX = if (rtl) width else x,
+                            endX = if (rtl) end else size.width - end
+                        )
+                        drawRect(gradient, Offset(x, lastLineTop), Size(width, size.height - lastLineTop),
+                            blendMode = BlendMode.DstIn)
+                    }
+                Text(text, modifier = Modifier.fillMaxWidth().then(fade), style = musicTypography.bodyMedium,
+                    color = secondary, maxLines = 2, overflow = TextOverflow.Clip,
+                    onTextLayout = { layout ->
+                        clipped = layout.hasVisualOverflow
+                        lastLineTop = layout.getLineTop(layout.lineCount - 1)
+                    })
+                if (clipped) Text(stringResource(R.string.catalog_more).uppercase(),
+                    Modifier.align(Alignment.BottomEnd).onSizeChanged { labelWidth = it.width },
+                    color = MaterialTheme.colorScheme.onSurface, style = musicTypography.bodySmall,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
     }
 }
 

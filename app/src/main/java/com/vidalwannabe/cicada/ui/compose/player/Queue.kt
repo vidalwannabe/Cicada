@@ -1,57 +1,61 @@
 package com.vidalwannabe.cicada.ui.compose.player
 
-import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vidalwannabe.cicada.core.playback.CONTINUE_QUEUE
-import com.vidalwannabe.cicada.core.playback.RadioSession
-import com.vidalwannabe.cicada.logic.appPreferences
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
-import kotlinx.coroutines.delay
 import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.core.playback.CONTINUE_QUEUE
+import com.vidalwannabe.cicada.core.playback.RadioSession
+import com.vidalwannabe.cicada.logic.appPreferences
 import com.vidalwannabe.cicada.ui.components.queue.QueueSnapshot
 import com.vidalwannabe.cicada.ui.compose.*
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.runtime.saveable.rememberSaveable
 import kotlin.math.abs
+import kotlinx.coroutines.delay
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.PlayerMotion
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.indicators.PlaybackIndicator
+import com.vidalwannabe.cicada.designsystem.components.player.PlayerLayout
+import com.vidalwannabe.cicada.designsystem.components.player.playerPrimary
+import com.vidalwannabe.cicada.designsystem.components.player.playerSecondary
+import com.vidalwannabe.cicada.designsystem.components.player.PlayerButton
+import com.vidalwannabe.cicada.designsystem.components.player.QueueToggle
+import com.vidalwannabe.cicada.designsystem.components.artwork.Artwork
 
 private data class QueueState(
     val timeline: Timeline,
@@ -94,7 +98,7 @@ internal class QueueRemoval(
 @Composable
 internal fun Queue(
     library: com.vidalwannabe.cicada.ui.LibraryViewModel,
-    player: MediaController, removed: (QueueRemoval) -> Unit, timerOn: Boolean, openTimer: () -> Unit
+    player: MediaController, removed: (QueueRemoval) -> Unit, timerOn: Boolean, compact: Boolean, openTimer: () -> Unit
 ) {
     library.mediaItemList.observeValue()
     val indexed = library.index.tracks
@@ -103,6 +107,11 @@ internal fun Queue(
     var recenter by remember(player) { mutableIntStateOf(0) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
+            // Moving rows can change the current index without changing the playing item.
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) recenter++
+            }
+
             override fun onEvents(playerEvents: Player, events: Player.Events) {
                 queue = player.queueState()
                 if (events.contains(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) recenter++
@@ -139,7 +148,7 @@ internal fun Queue(
     fun target(center: Float) = list.layoutInfo.visibleItemsInfo.minByOrNull {
         abs(it.offset + it.size / 2f - center)
     }?.index
-    LaunchedEffect(recenter, queue.current) {
+    LaunchedEffect(recenter) {
         order.indexOf(queue.current).takeIf { it >= 0 }?.let { list.scrollToItem(minOf(it + 1, order.lastIndex)) }
     }
     val edge = with(LocalDensity.current) { 40.dp.toPx() }
@@ -157,8 +166,8 @@ internal fun Queue(
             delay(16)
         }
     }
-    val view = LocalView.current
-    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp)) {
+    val haptics = LocalHapticFeedback.current
+    Column(Modifier.fillMaxSize().padding(horizontal = PlayerLayout.inset(compact))) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             QueueToggle(Modifier.weight(1f), R.drawable.ic_shuffle, R.string.shuffle,
@@ -189,9 +198,9 @@ internal fun Queue(
                 timerOn, true) { openTimer() }
         }
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.player_queued), Modifier.weight(1f), primary, style = musicTypography.titleSmall)
+            Text(stringResource(R.string.player_queued), Modifier.weight(1f), playerPrimary, style = musicTypography.titleSmall)
             if (queue.editable) Text(stringResource(if (editing) R.string.library_done else R.string.library_edit),
-                Modifier.musicTap { editing = !editing }.padding(vertical = 11.dp), color = secondary,
+                Modifier.musicTap { editing = !editing }.padding(vertical = 11.dp), color = playerSecondary,
                 style = musicTypography.bodyMedium)
         }
         LazyColumn(
@@ -202,7 +211,7 @@ internal fun Queue(
                             point.y >= it.offset && point.y < it.offset + it.size
                         }
                         if (row != null) {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             drag = QueueDrag(row.index, row.offset + row.size / 2f)
                         }
                     },
@@ -232,7 +241,7 @@ internal fun Queue(
                     row > origin && row <= destination -> -1f
                     row < origin && row >= destination -> 1f
                     else -> 0f
-                }, spring(.86f, 600f), label = "Queue reordering")
+                }, PlayerMotion.reorder, label = "Queue reordering")
                 QueueRow(
                     item = if (item.localConfiguration == null && item.mediaMetadata.artworkData == null)
                         indexed[item.mediaId] ?: item else item,
@@ -242,8 +251,8 @@ internal fun Queue(
                     modifier = Modifier.zIndex(if (dragging) 1f else 0f).graphicsLayer {
                         if (dragging) {
                             shadowElevation = 8.dp.toPx()
-                            scaleX = 1.04f
-                            scaleY = 1.04f
+                            scaleX = PlayerMotion.DRAG_SCALE
+                            scaleY = PlayerMotion.DRAG_SCALE
                             val slot = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == row }
                             if (slot != null) translationY = (drag?.center ?: 0f) - slot.offset - slot.size / 2f
                         } else translationY = size.height * displacement
@@ -277,24 +286,6 @@ internal fun Queue(
 }
 
 @Composable
-private fun QueueToggle(
-    modifier: Modifier, icon: Int, description: Int, checked: Boolean, enabled: Boolean,
-    onToggle: (Boolean) -> Unit
-) {
-    val view = LocalView.current
-    val tint by animateColorAsState(if (checked) primary.copy(.67f) else primary.copy(.13f),
-        label = "Queue option")
-    Box(modifier.height(44.dp).clip(RoundedCornerShape(9.dp)).background(tint)
-        .semantics { selected = checked }.musicTap(enabled) {
-            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-            onToggle(!checked)
-        }, Alignment.Center) {
-        Icon(painterResource(icon), stringResource(description), Modifier.size(22.dp),
-            if (checked) Color.Black.copy(alpha = .72f) else primary)
-    }
-}
-
-@Composable
 private fun QueueRow(
     item: MediaItem, current: Boolean, editable: Boolean, editing: Boolean,
     modifier: Modifier, select: () -> Unit, remove: () -> Unit
@@ -303,7 +294,7 @@ private fun QueueRow(
         .musicTap(scale = .98f, onClick = select), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.animation.AnimatedVisibility(editing && editable) {
             PlayerButton(R.drawable.ic_remove, R.string.player_remove, 23.dp,
-                Modifier.width(36.dp), tint = primary, onClick = remove)
+                Modifier.width(36.dp), tint = playerPrimary, onClick = remove)
         }
         Box(Modifier.size(49.dp).clip(RoundedCornerShape(5.dp)), Alignment.Center) {
             Artwork(item.cover(), Modifier.fillMaxSize())
@@ -313,11 +304,11 @@ private fun QueueRow(
             }
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 10.dp)) {
-            Text(item.mediaMetadata.title?.toString().orEmpty(), color = primary, style = musicTypography.bodyMedium,
+            Text(item.mediaMetadata.title?.toString().orEmpty(), color = playerPrimary, style = musicTypography.bodyMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.mediaMetadata.artist?.toString() ?: stringResource(R.string.unknown_artist),
-                color = secondary, style = musicTypography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = playerSecondary, style = musicTypography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (editable) Icon(painterResource(R.drawable.ic_reorder), null, Modifier.size(22.dp), primary.copy(.38f))
+        if (editable) Icon(painterResource(R.drawable.ic_reorder), null, Modifier.size(22.dp), playerPrimary.copy(.38f))
     }
 }

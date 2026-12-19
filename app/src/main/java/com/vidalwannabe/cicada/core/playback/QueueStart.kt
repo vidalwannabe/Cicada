@@ -26,3 +26,20 @@ internal class QueueStart private constructor(
         }
     }
 }
+
+/** Insertion plan for Play Next / Play Last preserving batch track order. */
+internal sealed interface QueueInsert<out T> {
+    data object None : QueueInsert<Nothing>
+    data class Replace<T>(val items: List<T>) : QueueInsert<T>
+    data class InsertAt<T>(val index: Int, val items: List<T>) : QueueInsert<T>
+    data class Append<T>(val items: List<T>) : QueueInsert<T>
+
+    companion object {
+        fun <T> plan(currentCount: Int, currentIndex: Int, items: List<T>, next: Boolean): QueueInsert<T> = when {
+            items.isEmpty() -> None
+            currentCount <= 0 -> Replace(items)
+            next -> InsertAt((currentIndex + 1).coerceIn(0, currentCount), items)
+            else -> Append(items)
+        }
+    }
+}

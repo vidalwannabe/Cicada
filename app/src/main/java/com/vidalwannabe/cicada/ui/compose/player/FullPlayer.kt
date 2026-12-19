@@ -1,11 +1,11 @@
 package com.vidalwannabe.cicada.ui.compose.player
 
 import android.view.WindowManager
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,12 +20,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.LinkAnnotation
@@ -36,20 +36,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
-import kotlinx.coroutines.delay
 import com.vidalwannabe.cicada.R
-import com.vidalwannabe.cicada.designsystem.CicadaMotion
 import com.vidalwannabe.cicada.logic.utils.DatabaseUtils
 import com.vidalwannabe.cicada.ui.MainActivity
 import com.vidalwannabe.cicada.ui.compose.*
-import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.util.lerp
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.AnimatedVisibility
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import com.vidalwannabe.cicada.designsystem.motion.PlayerMotion
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.indicators.LocalPlaybackActive
+import com.vidalwannabe.cicada.designsystem.components.player.PlayerLayout
+import com.vidalwannabe.cicada.designsystem.components.player.playerPrimary
+import com.vidalwannabe.cicada.designsystem.components.player.playerSecondary
+import com.vidalwannabe.cicada.designsystem.components.player.PlayerButton
+import com.vidalwannabe.cicada.designsystem.components.artwork.Artwork
+import com.vidalwannabe.cicada.designsystem.components.text.FadingMarqueeText
+import com.vidalwannabe.cicada.designsystem.components.text.fadingScrollEdges
 
 @Composable
 internal fun FullPlayer(
@@ -66,14 +73,15 @@ internal fun FullPlayer(
     var scrub by remember(item) { mutableStateOf(false) }
     var shrink by remember(item) { mutableStateOf(false) }
     LaunchedEffect(scrub) {
-        if (scrub) delay(CicadaMotion.SCRUB_HOLD_MS)
+        if (scrub) delay(PlayerMotion.SCRUB_HOLD_MS)
         shrink = scrub
     }
     var timerPicker by rememberSaveable { mutableStateOf<Int?>(null) }
     timerPicker?.let { TimerDialog(player, it) { timerPicker = null } }
     var touching by remember { mutableStateOf(false) }
     var hideControls by remember { mutableStateOf(false) }
-    LaunchedEffect(touching, panel, scrub, playing, session.lyrics, timerPicker, item.mediaId) {
+    var lyricWake by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lyricWake, touching, panel, scrub, playing, session.lyrics, timerPicker, item.mediaId) {
         hideControls = false
         if (panel == Panel.Lyrics && !touching && !scrub && playing && activity.resources.configuration.orientation !=
             android.content.res.Configuration.ORIENTATION_LANDSCAPE && session.lyrics.isNotEmpty() && timerPicker == null) {
@@ -103,22 +111,19 @@ internal fun FullPlayer(
         }.focusable().pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
-                    // A tap that restores the controls must not also seek to a lyric.
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (hideControls && event.changes.any { it.pressed && !it.previousPressed }) {
-                        event.changes.forEach { it.consume() }
-                    }
-                    touching = event.changes.any { it.pressed }
+                    val pressed = event.changes.any { it.pressed }
+                    if (!hideControls || !pressed) touching = pressed
                 }
             }
         }
     ) {
         ArtworkBackdrop(backdrop, playing, panel != Panel.Album)
         val landscape = maxWidth > maxHeight
-        val compact = landscape || maxHeight < 700.dp ||
-            androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+        val compact = landscape || maxHeight < PlayerLayout.compactHeight ||
+            androidx.compose.ui.platform.LocalDensity.current.fontScale > PlayerLayout.COMPACT_FONT_SCALE
         val controls: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 24.dp else 32.dp),
+            Column(Modifier.fillMaxWidth().padding(horizontal = PlayerLayout.inset(compact)),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Progress(player, item, playing) { scrub = it }
                 PlayerControls(activity, player, playing, compact, panel, setPanel) {
@@ -137,19 +142,26 @@ internal fun FullPlayer(
                 PlayerStage(item, panel, playing, compact, shrink, floatingArtwork, onArtworkFrame,
                     restore = { setPanel(Panel.Album) },
                     header = { fraction, inset ->
-                        Crossfade(item, animationSpec = tween(180), label = "Track credits") { song ->
+                        Crossfade(item, animationSpec = PlayerMotion.credits, label = "Track credits") { song ->
                             TrackHeader(activity, song, trackAction, artistAction, fraction, inset)
                         }
                     }
                 ) { current ->
                     if (current == Panel.Queue) {
                         CompositionLocalProvider(LocalPlaybackActive provides playing) {
-                            Queue(activity.libraryViewModel, player, onRemoved, session.timer > 0) {
+                            Queue(activity.libraryViewModel, player, onRemoved, session.timer > 0, compact) {
                                 session.details.openTimer { timerPicker = it }
                             }
                         }
                     } else {
-                        Lyrics(player, session.lyrics, playing)
+                        Lyrics(player, session.lyrics, playing) {
+                            // Restart the timer even if down and up arrive in the same frame.
+                            if (hideControls) {
+                                touching = true
+                                lyricWake++
+                            }
+                            hideControls
+                        }
                     }
                 }
             }
@@ -160,10 +172,9 @@ internal fun FullPlayer(
                 }
             } else {
                 Box(Modifier.weight(1f)) { stage() }
-                val fade = CicadaMotion.CONTROLS_FADE_MS.toInt()
                 AnimatedVisibility(!hideControls || panel != Panel.Lyrics,
-                    enter = fadeIn(tween(fade)) + androidx.compose.animation.expandVertically(tween(320, easing = MusicEase)),
-                    exit = fadeOut(tween(fade)) + androidx.compose.animation.shrinkVertically(tween(400, easing = MusicEase))) {
+                    enter = fadeIn(PlayerMotion.controlsTint) + androidx.compose.animation.expandVertically(PlayerMotion.showControls),
+                    exit = fadeOut(PlayerMotion.controlsTint) + androidx.compose.animation.shrinkVertically(PlayerMotion.hideControls)) {
                     controls()
                 }
             }
@@ -180,20 +191,20 @@ private fun PlayerStage(
     restore: () -> Unit, header: @Composable (State<Float>, Dp) -> Unit, body: @Composable (Panel) -> Unit
 ) {
     val progress = animateFloatAsState(if (panel == Panel.Album) 0f else 1f,
-        tween(CicadaMotion.PANEL_TRANSITION_MS.toInt(), easing = MusicEase), label = "Artwork to header")
+        PlayerMotion.panel, label = "Artwork to header")
     val scale = animateFloatAsState(when {
         panel != Panel.Album -> 1f
-        !playing -> CicadaMotion.ARTWORK_PAUSED_SCALE
-        shrink -> CicadaMotion.ARTWORK_SCRUB_SCALE
+        !playing -> PlayerMotion.PAUSED_SCALE
+        shrink -> PlayerMotion.SCRUB_SCALE
         else -> 1f
-    }, spring(dampingRatio = .77f, stiffness = 165f), label = "Artwork breathing")
+    }, PlayerMotion.artworkScale, label = "Artwork breathing")
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val side = if (compact) 24.dp else 32.dp
+        val side = PlayerLayout.inset(compact)
         val density = androidx.compose.ui.platform.LocalDensity.current
         val headerHeight = with(density) { maxOf(54.dp, 48.sp.toDp() + 4.dp) }
         val small = maxOf(if (compact) 49.dp else 72.dp, with(density) { 38.sp.toDp() + 2.dp })
         val bottom = maxOf(if (compact) 68.dp else 86.dp, headerHeight + 12.dp)
-        val large = minOf(maxWidth - 48.dp, maxHeight - bottom, 550.dp).coerceAtLeast(1.dp)
+        val large = minOf(maxWidth - 48.dp, maxHeight - bottom, PlayerLayout.maxCover).coerceAtLeast(1.dp)
         // The decoded cover and its measured size stay fixed while the title and controls
         // move. Both the panel transition and the floating mini player use the same scale.
         val coverScale = remember(large, small, progress, scale) {
@@ -212,7 +223,7 @@ private fun PlayerStage(
                 .graphicsLayer {
                     alpha = (progress.value * 1.7f - .7f).coerceIn(0f, 1f)
                     translationY = (1f - progress.value) * 38.dp.toPx()
-                }, tween(225), label = "Lyrics and queue") { body(it) }
+                }, PlayerMotion.panelFade, label = "Lyrics and queue") { body(it) }
         }
         val hit = if (panel == Panel.Album) Modifier else Modifier.musicTap(onClick = restore)
         Box(Modifier.offset {
@@ -225,12 +236,12 @@ private fun PlayerStage(
                 val ratio = coverScale()
                 scaleX = ratio
                 scaleY = ratio
-                shape = RoundedCornerShape(lerp(10.dp, 6.dp, t) / ratio)
-                shadowElevation = lerp(18.dp, 4.dp, t).toPx() / ratio
+                shape = RoundedCornerShape(lerp(PlayerLayout.coverRadius, PlayerLayout.headerCoverRadius, t) / ratio)
+                shadowElevation = lerp(PlayerLayout.coverShadow, PlayerLayout.headerCoverShadow, t).toPx() / ratio
                 clip = true
                 alpha = if (floating) 0f else 1f
             }.then(hit)) {
-            Crossfade(item.cover(), Modifier.fillMaxSize(), tween(260), label = "Current song") { cover ->
+            Crossfade(item.cover(), Modifier.fillMaxSize(), PlayerMotion.artwork, label = "Current song") { cover ->
                 Artwork(cover, Modifier.fillMaxSize(), stringResource(if (panel == Panel.Album)
                     R.string.dialog_album else R.string.player_tap_cover))
             }
@@ -280,7 +291,7 @@ private fun TrackHeader(
         }) {
             FadingMarqueeText(
                 item.mediaMetadata.title?.toString().orEmpty(),
-                color = primary, fontSize = 20.sp, lineHeight = 24.sp,
+                color = playerPrimary, fontSize = 20.sp, lineHeight = 24.sp,
                 fontWeight = FontWeight.SemiBold, letterSpacing = (-.45).sp
             )
             key(item.mediaId) {
@@ -302,7 +313,7 @@ private fun TrackHeader(
                     }
                 }
                 Text(credits, Modifier.fadingScrollEdges(artistScroll).clipToBounds().horizontalScroll(artistScroll),
-                    secondary, 20.sp, lineHeight = 24.sp, letterSpacing = (-.45).sp, softWrap = false, maxLines = 1)
+                    playerSecondary, 20.sp, lineHeight = 24.sp, letterSpacing = (-.45).sp, softWrap = false, maxLines = 1)
             }
         }
         PlayerButton(

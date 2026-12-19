@@ -1,4 +1,8 @@
 <resources>
     <string name="library_sort">Ordenação e visualização</string>
     <string name="library_scroll">Rolar pela biblioteca</string>
+    <string name="library_updating">Atualizando biblioteca…</string>
+    <string name="library_preparing">Preparando biblioteca</string>
+    <string name="library_preparing_message">Suas músicas aparecerão aqui assim que a biblioteca estiver pronta.</string>
+    <string name="library_scan_failed">Não foi possível atualizar a biblioteca.</string>
 </resources>

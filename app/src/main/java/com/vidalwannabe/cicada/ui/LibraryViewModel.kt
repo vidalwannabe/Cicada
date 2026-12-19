@@ -20,6 +20,8 @@ package com.vidalwannabe.cicada.ui
 import android.content.Context
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.vidalwannabe.cicada.logic.utils.DatabaseUtils
@@ -28,6 +30,12 @@ import androidx.lifecycle.ViewModel
 import androidx.media3.common.MediaItem
 import com.vidalwannabe.cicada.logic.data.db.entity.PlaylistWithMediaItem
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils
+
+internal sealed interface LibraryScan {
+    data object Idle : LibraryScan
+    data class Running(val progress: Float? = null) : LibraryScan
+    data object Failed : LibraryScan
+}
 
 /**
  * LibraryViewModel:
@@ -38,6 +46,7 @@ import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils
  */
 class LibraryViewModel : ViewModel() {
     internal var index = LibraryIndex()
+    internal val scan = MutableStateFlow<LibraryScan>(LibraryScan.Idle)
     internal val analysisProgress = MutableLiveData<Int?>()
 
     private var refresh: kotlinx.coroutines.Job? = null
@@ -48,7 +57,17 @@ class LibraryViewModel : ViewModel() {
         refresh = viewModelScope.launch {
             // Serialize cache access so a slower scan cannot replace a newer one.
             previous?.join()
-            MediaStoreUtils.updateLibraryWithInCoroutine(this@LibraryViewModel, app)
+            scan.value = LibraryScan.Running()
+            try {
+                MediaStoreUtils.updateLibraryWithInCoroutine(this@LibraryViewModel, app)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("CicadaScan", "Scan failed: ${failure.javaClass.simpleName}")
+                scan.value = LibraryScan.Failed
+                return@launch
+            }
+            scan.value = LibraryScan.Idle
             then?.invoke()
         }
     }
@@ -63,7 +82,8 @@ class LibraryViewModel : ViewModel() {
     val artistItemList: MutableLiveData<List<MediaStoreUtils.Artist>> = MutableLiveData()
     val genreItemList: MutableLiveData<List<MediaStoreUtils.Genre>> = MutableLiveData()
     val dateItemList: MutableLiveData<List<MediaStoreUtils.Date>> = MutableLiveData()
-    val playlistList: MutableLiveData<List<MediaStoreUtils.Playlist>> = MutableLiveData()
+    internal val playlists = LibraryPlaylists()
+    val playlistList get() = playlists.items
     val folderStructure: MutableLiveData<MediaStoreUtils.FileNode> = MutableLiveData()
     val shallowFolderStructure: MutableLiveData<MediaStoreUtils.FileNode> = MutableLiveData()
     val allFolderSet: MutableLiveData<Set<String>> = MutableLiveData()
@@ -73,9 +93,12 @@ class LibraryViewModel : ViewModel() {
 
     fun addFavorites(ids: Set<Long>, application: Context, done: (Boolean) -> Unit) {
         viewModelScope.launch {
-            done(favoriteWrites.withLock { DatabaseUtils.addFavorites(ids, this@LibraryViewModel, application) })
+            done(mergeFavorites(ids, application))
         }
     }
+
+    internal suspend fun mergeFavorites(ids: Set<Long>, application: Context) =
+        favoriteWrites.withLock { DatabaseUtils.addFavorites(ids, this, application) }
 
     fun setFavorite(id: Long, checked: Boolean, application: Context) {
         // Persist rapid taps in sequence even when the activity rotates mid-write.

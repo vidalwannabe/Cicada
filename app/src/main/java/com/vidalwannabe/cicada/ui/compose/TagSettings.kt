@@ -2,7 +2,6 @@ package com.vidalwannabe.cicada.ui.compose
 
 import android.content.SharedPreferences
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -14,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +21,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.utils.TagSeparators
+import com.vidalwannabe.cicada.designsystem.motion.ControlMotion
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.inputs.MusicField
+import com.vidalwannabe.cicada.designsystem.components.preferences.PreferenceGroup
 
 private val choices = listOf(",", ";", "/", "|", "&", "+")
 
@@ -74,14 +76,13 @@ private fun SeparatorOptions(title: Int, example: Int, values: List<String>, onC
     fun update() {
         onChange(if (input.isBlank() || input in presets) presets else presets + input)
     }
-    Column(Modifier.fillMaxWidth().background(colorResource(R.color.contrast_cardBackground),
-        RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(title), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+    PreferenceGroup {
+        Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             choices.forEach { separator ->
                 val selected = separator in values
                 val fill by animateColorAsState(if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(.07f),
-                    tween(160), label = "Separator selection")
+                    ControlMotion.selectionTint, label = "Separator selection")
                 Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp))
                     .background(fill)
                     .toggleable(selected, role = Role.Checkbox) {
@@ -101,6 +102,6 @@ private fun SeparatorOptions(title: Int, example: Int, values: List<String>, onC
             onSubmit = { focus.clearFocus() })
         val preview = TagSeparators(values).split(listOf(sample))
         Text(preview.joinToString("   •   "), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 15.sp, lineHeight = 20.sp)
+            style = MaterialTheme.typography.bodyMedium)
     }
 }

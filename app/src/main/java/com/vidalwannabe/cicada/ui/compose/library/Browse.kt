@@ -1,10 +1,8 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
-import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -13,9 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.*
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,8 +20,6 @@ import androidx.media3.common.MediaItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.vidalwannabe.cicada.R
-import com.vidalwannabe.cicada.ui.compose.CicadaMenu
-import com.vidalwannabe.cicada.ui.compose.MenuAction
 import com.vidalwannabe.cicada.logic.appPreferences
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.adapters.Sorter
@@ -33,6 +27,24 @@ import com.vidalwannabe.cicada.ui.adapters.Sorter.Type
 import com.vidalwannabe.cicada.ui.adapters.orderForLibrary
 import com.vidalwannabe.cicada.ui.compose.*
 import androidx.compose.ui.platform.LocalFocusManager
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.LibrarySpacing
+import com.vidalwannabe.cicada.designsystem.layouts.Layout
+import com.vidalwannabe.cicada.designsystem.layouts.libraryGridColumns
+import com.vidalwannabe.cicada.designsystem.layouts.LibraryFastScroll
+import com.vidalwannabe.cicada.designsystem.navigation.NavigationPages
+import com.vidalwannabe.cicada.designsystem.navigation.LocalBackLabel
+import com.vidalwannabe.cicada.designsystem.navigation.LocalHeaderInset
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.foundation.CicadaColors
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.inputs.MusicField
+import com.vidalwannabe.cicada.designsystem.components.menus.CicadaMenu
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuAction
+import com.vidalwannabe.cicada.designsystem.components.rows.ListDivider
+import com.vidalwannabe.cicada.designsystem.components.rows.Disclosure
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicIconButton
+import com.vidalwannabe.cicada.designsystem.components.buttons.PlayActions
 
 internal const val FAVORITES_PLAYLIST_ID = -3L
 
@@ -44,7 +56,7 @@ internal fun LibraryActions.CategoryPage(page: Page, back: () -> Unit, backEnabl
     } else CategoryBrowser(page, BrowserHeader(stringResource(title), back))
 }
 
-internal data class BrowserHeader(val title: String, val back: () -> Unit)
+internal data class BrowserHeader(val title: String, val back: () -> Unit, val createPlaylist: Boolean = false)
 
 @Composable
 private fun LibraryActions.CategoryBrowser(page: Page, header: BrowserHeader) {
@@ -78,7 +90,7 @@ private fun LibraryActions.CategoryBrowser(page: Page, header: BrowserHeader) {
             val playlists = library.playlistList.observeValue().orEmpty()
             val favorites = smartFavorites()
             val groups = remember(favorites, playlists) { listOf(favorites) + playlists }
-            GroupBrowser(header, groups, 4, R.plurals.items, Layout.GRID, openGroup = { group ->
+            GroupBrowser(header.copy(createPlaylist = true), groups, 4, R.plurals.items, Layout.LIST, openGroup = { group ->
                 open(if (group.id == FAVORITES_PLAYLIST_ID) Route(Page.FAVORITES) else group.route())
             })
         }
@@ -110,7 +122,7 @@ private fun LibraryActions.FolderBrowser(filesystem: Boolean, active: Boolean, t
     val up = { path = path.dropLast(1) }
     BackHandler(active && path.isNotEmpty()) { up() }
     val positions = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    com.vidalwannabe.cicada.ui.compose.NavigationPages(path, { it.size }) { current ->
+    NavigationPages(path, { it.size }) { current ->
         val folder = remember(current, root) { current.fold(root) { f, name -> f?.folderList?.get(name) } } ?: root
         val tracks = folder?.songList.orEmpty()
         val children = remember(folder) {
@@ -144,7 +156,7 @@ private fun LibraryActions.FolderBrowser(filesystem: Boolean, active: Boolean, t
                                 children.getOrNull(offset)?.value?.folderName?.firstOrNull()?.toString()
                                     ?: tracks.getOrNull(offset - children.size)?.mediaMetadata?.title?.firstOrNull()?.toString()
                         },
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(top = LocalHeaderInset.current))
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current))
                 }
             }
         }
@@ -159,8 +171,8 @@ private fun FolderRow(title: String, count: Int?, open: () -> Unit) {
     ) {
         val shape = RoundedCornerShape(4.dp)
         Box(Modifier.size(45.dp)
-            .background(colorResource(R.color.music_control), shape)
-            .border(1.dp, colorResource(R.color.contrast_colorOutline), shape),
+            .background(CicadaColors.control, shape)
+            .border(1.dp, CicadaColors.outline, shape),
             contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.primary)
@@ -174,7 +186,7 @@ private fun FolderRow(title: String, count: Int?, open: () -> Unit) {
         }
         Disclosure()
     }
-    DividerLine(Modifier.padding(start = PageMargin + 59.dp))
+    ListDivider(59.dp)
 }
 
 @Composable
@@ -192,7 +204,9 @@ private fun LibraryActions.GroupBrowser(
     val sorter = remember(withArtist) { Sorter(GroupSortHelper(withArtist), null) }
     OrderedLibrary(header, groups, sorter, Type.ByTitleAscending, defaultLayout, plural, preferenceId,
         onAlbumArtist = onAlbumArtist, albumArtist = albumArtist) { items, index, layout ->
-        GroupRow(items[index], layout, albumArtist) { openGroup(items[index]) }
+        GroupRow(items[index], layout, albumArtist, showDivider = index < items.lastIndex) {
+            openGroup(items[index])
+        }
     }
 }
 
@@ -297,6 +311,10 @@ private fun <T> LibraryActions.OrderedLibrary(
         previous = query
     }
     LibraryPage(header.title, header.back, actions = {
+        if (header.createPlaylist) {
+            val editor = LocalPlaylistEditor.current
+            MusicIconButton(R.drawable.ic_music_plus, R.string.playlist_new, onClick = editor::create)
+        }
         LibrarySortMenu(
             orders = sortLabels.filterKeys { it in sortTypes },
             order = order,
@@ -318,7 +336,7 @@ private fun <T> LibraryActions.OrderedLibrary(
             GridCells.Fixed(columns), state = state,
             contentPadding = PaddingValues(top = LocalHeaderInset.current, start = if (grid) PageMargin else 0.dp,
                 end = if (grid) PageMargin else 0.dp, bottom = LocalPlayerInset.current + 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 0.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (grid) LibrarySpacing.gridGap else 0.dp)
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.padding(horizontal = if (grid) 0.dp else PageMargin)) {
@@ -347,14 +365,10 @@ private fun <T> LibraryActions.OrderedLibrary(
         }
         LibraryFastScroll(state, items.size + 1, columns,
             hint = { index -> items.getOrNull(index - 1)?.let { sorter.getFastScrollHintFor(it, order) } },
-            modifier = Modifier.align(Alignment.CenterEnd).padding(top = LocalHeaderInset.current))
+            modifier = Modifier.align(Alignment.CenterEnd).padding(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current))
       }
     }
 }
-
-@Composable
-internal fun libraryGridColumns(): Int =
-    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) 4 else 2
 
 @Composable
 private fun LibrarySortMenu(

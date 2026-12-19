@@ -1,4 +1,8 @@
 <resources>
     <string name="library_sort">Sort and layout</string>
     <string name="library_scroll">Scroll through library</string>
+    <string name="library_updating">Updating Library…</string>
+    <string name="library_preparing">Preparing Library</string>
+    <string name="library_preparing_message">Your music will appear here once your library is ready.</string>
+    <string name="library_scan_failed">Couldn’t update the library.</string>
 </resources>

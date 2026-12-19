@@ -1,6 +1,16 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextAlign
+import com.vidalwannabe.cicada.designsystem.foundation.CicadaColors
+import com.vidalwannabe.cicada.ui.LibraryScan
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -17,6 +27,7 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +43,21 @@ import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.appPreferences
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.*
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.LibrarySpacing
+import com.vidalwannabe.cicada.designsystem.layouts.libraryGridColumns
+import com.vidalwannabe.cicada.designsystem.navigation.LocalHeaderInset
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.menus.CicadaMenu
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuAction
+import com.vidalwannabe.cicada.designsystem.components.indicators.MusicEmpty
+import com.vidalwannabe.cicada.designsystem.components.rows.SelectionStyle
+import com.vidalwannabe.cicada.designsystem.components.rows.SelectionMark
+import com.vidalwannabe.cicada.designsystem.components.rows.DividerLine
+import com.vidalwannabe.cicada.designsystem.components.rows.Disclosure
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicIconButton
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicTextButton
 
 private val defaultLinks = linkedMapOf(
     Page.PLAYLISTS to R.drawable.ic_library_link_icon_playlists,
@@ -116,8 +142,48 @@ internal fun LibraryActions.Collection(recent: List<Store.Album>, active: Boolea
             })
         } else {
             AddedAlbums(if (Page.RECENTLY_ADDED.name in visible) emptyList() else recent) {
+                LibraryUpdate()
                 order.filter { it.name in visible }.forEach { page ->
                     LinkRow(page) { open(Route(page)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryActions.LibraryUpdate() {
+    val state = library.scan.collectAsStateWithLifecycle().value
+    val running = state as? LibraryScan.Running
+    val failed = state == LibraryScan.Failed
+    androidx.compose.animation.AnimatedVisibility(
+        visible = running != null || failed,
+        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)
+                .background(CicadaColors.control, RoundedCornerShape(8.dp))
+                .padding(vertical = 12.dp, horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(stringResource(if (failed) R.string.library_scan_failed else R.string.library_updating),
+                style = musicTypography.bodyLarge, fontSize = 15.sp, textAlign = TextAlign.Center)
+            if (failed) {
+                MusicTextButton(R.string.home_menu_refresh) { activity.updateLibrary() }
+            } else {
+                Spacer(Modifier.height(8.dp))
+                val bar = Modifier.fillMaxWidth(.87f).height(3.dp)
+                val track = MaterialTheme.colorScheme.onSurface.copy(alpha = .1f)
+                val progress = running?.progress
+                if (progress == null) {
+                    LinearProgressIndicator(bar, trackColor = track)
+                } else {
+                    val fraction by animateFloatAsState(progress, label = "library scan")
+                    Box(bar.progressSemantics(progress).background(track)) {
+                        Spacer(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.primary))
+                    }
                 }
             }
         }
@@ -133,7 +199,7 @@ internal fun LibraryActions.AddedAlbums(recent: List<Store.Album>, header: (@Com
     }
     LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()),
         contentPadding = PaddingValues(top = LocalHeaderInset.current, start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        horizontalArrangement = Arrangement.spacedBy(LibrarySpacing.gridGap)) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 header()
@@ -152,7 +218,7 @@ private fun LinkRow(page: Page, checked: Boolean? = null, handle: Modifier? = nu
         Row(Modifier.weight(1f).heightIn(min = 46.dp)
             .semantics { if (checked != null) selected = checked }
             .musicTap(scale = .985f, onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-            if (checked != null) SelectionMark(checked, Modifier.padding(end = 12.dp))
+            if (checked != null) SelectionMark(checked, Modifier.padding(end = SelectionStyle.gap))
             Icon(painterResource(links.getValue(page)), null, Modifier.size(27.dp), MaterialTheme.colorScheme.primary)
             Text(title, Modifier.weight(1f).padding(start = 10.dp), style = musicTypography.bodyLarge,
                 fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -163,7 +229,7 @@ private fun LinkRow(page: Page, checked: Boolean? = null, handle: Modifier? = nu
                 Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    DividerLine(Modifier.padding(start = if (checked != null) 72.dp else 37.dp))
+    DividerLine(Modifier.padding(start = if (checked != null) 37.dp + SelectionStyle.mark + SelectionStyle.gap else 37.dp))
 }
 
 @Composable

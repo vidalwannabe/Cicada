@@ -4,13 +4,24 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.ui.LibraryScan
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.*
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.Layout
+import com.vidalwannabe.cicada.designsystem.layouts.CardShelf
+import com.vidalwannabe.cicada.designsystem.layouts.HomePortraitShelf
+import com.vidalwannabe.cicada.designsystem.layouts.PortraitShelf
+import com.vidalwannabe.cicada.designsystem.navigation.LocalHeaderInset
+import com.vidalwannabe.cicada.designsystem.components.indicators.MusicEmpty
+import com.vidalwannabe.cicada.designsystem.components.rows.Section
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicTextButton
 
 internal fun <T> homeShelf(localTitle: Int, local: List<T>, remoteTitle: Int, remote: List<T>?) =
     if (remote.isNullOrEmpty()) localTitle to local else remoteTitle to remote
@@ -21,13 +32,25 @@ internal fun <T> topPicks(remote: List<T>?, local: () -> List<T>): List<T> =
 @Composable
 internal fun LibraryActions.Home(feed: HomeFeed) {
     val listState = rememberLazyListState()
-    if (!feed.isReady) return
+    if (!feed.isReady) {
+        val failed = library.scan.collectAsStateWithLifecycle().value == LibraryScan.Failed
+        MusicEmpty(R.drawable.tab_library,
+            stringResource(if (failed) R.string.library_scan_failed else R.string.library_preparing),
+            Modifier.padding(bottom = LocalPlayerInset.current),
+            if (failed) null else stringResource(R.string.library_preparing_message)) {
+            if (failed) MusicTextButton(R.string.home_menu_refresh) { activity.updateLibrary() }
+        }
+        return
+    }
     if (library.mediaItemList.observeValue()?.isEmpty() == true) {
         MusicEmpty(R.drawable.tab_library, stringResource(R.string.library_no_songs),
             Modifier.padding(bottom = LocalPlayerInset.current), stringResource(R.string.library_empty_message)) {
             MusicTextButton(R.string.home_menu_refresh) { activity.updateLibrary() }
         }
         return
+    }
+    LaunchedEffect(Unit) {
+        withFrameNanos { android.util.Log.i("CicadaScan", "Home ready") }
     }
     val seed = feed.recentlyPlayed.firstOrNull()
     val related = relatedMusic(listOfNotNull(seed), feed.recommendations)
@@ -77,7 +100,7 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             HomeTrackCards(feed.recentlyPlayed)
         }
         homeSection(R.string.home_made_for_you, mixes.isNotEmpty()) {
-            HomePortraitShelf(fraction = .665f) { width ->
+            HomePortraitShelf(PortraitShelf.Mixes) { width ->
                 items(mixes) { mix -> MixCard(mix, width) }
             }
         }
@@ -102,7 +125,7 @@ internal fun LibraryActions.Home(feed: HomeFeed) {
             }
         }
         homeSection(songsTitle, songs.isNotEmpty()) {
-            TrackShelf(songs, quickFavorite = true)
+            TrackShelf(songs)
         }
         homeSection(R.string.home_unfinished_business, feed.unfinished.isNotEmpty()) {
             CardShelf { cardWidth ->

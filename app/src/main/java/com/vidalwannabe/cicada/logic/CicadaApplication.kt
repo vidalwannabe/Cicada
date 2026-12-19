@@ -28,7 +28,6 @@ import android.os.StrictMode.VmPolicy
 import android.util.Log
 import android.util.Size
 import androidx.annotation.OptIn
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import coil3.disk.DiskCache
@@ -86,22 +85,6 @@ class CicadaApplication : Application(), SingletonImageLoader.Factory, Thread.Un
 
         // This is a separate thread to avoid disk read on main thread and improve startup time
         Thread {
-            val prefs = appPreferences()
-            // Set application theme when launching.
-            when (prefs.getString("theme_mode", "0")) {
-                "0" -> {
-                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
-                }
-
-                "1" -> {
-                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-                }
-
-                "2" -> {
-                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-                }
-            }
-
             // https://github.com/androidx/media/issues/805
             if (needsMissingOnDestroyCallWorkarounds()) {
                 val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager

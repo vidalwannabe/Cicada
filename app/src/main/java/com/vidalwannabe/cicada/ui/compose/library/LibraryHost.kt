@@ -15,15 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
@@ -36,8 +29,16 @@ import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Artist
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Album
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Item
 import com.vidalwannabe.cicada.ui.MainActivity
-import com.vidalwannabe.cicada.ui.compose.NavigationPages
 import com.vidalwannabe.cicada.ui.compose.TrackDestination
+import com.vidalwannabe.cicada.designsystem.layouts.PageScaffold
+import com.vidalwannabe.cicada.designsystem.interaction.LocalSystemBarOverrides
+import com.vidalwannabe.cicada.designsystem.navigation.NavigationPages
+import com.vidalwannabe.cicada.designsystem.navigation.tabs
+import com.vidalwannabe.cicada.designsystem.navigation.LocalBackLabel
+import com.vidalwannabe.cicada.designsystem.components.menus.CicadaMenu
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuAction
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuGroupDivider
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicIconButton
 
 // Reserve room after the last item while allowing artwork and rows to pass behind the player.
 internal val LocalPlayerInset = compositionLocalOf { 0.dp }
@@ -82,7 +83,8 @@ internal open class LibraryData(val activity: MainActivity) {
 internal class LibraryActions(
     activity: MainActivity,
     val open: (Route) -> Unit,
-    val onTrackAction: (MediaItem) -> Unit
+    val onTrackAction: (MediaItem) -> Unit,
+    val openSettings: () -> Unit = {}
 ) : LibraryData(activity) {
     val playback get() = activity.playback
 
@@ -138,10 +140,11 @@ internal fun LibraryHost(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val currentTrackAction by rememberUpdatedState(onTrackAction)
+    val currentOpenSettings by rememberUpdatedState(onSettings)
     val actions = remember(activity) {
         LibraryActions(activity, { route ->
             if (stack.lastOrNull() != route) stack = stack + route
-        }, { currentTrackAction(it) })
+        }, { currentTrackAction(it) }, { currentOpenSettings() })
     }
     val back = {
         if (stack.isNotEmpty()) {
@@ -156,7 +159,7 @@ internal fun LibraryHost(
             onDestinationConsumed()
         }
     }
-    Box(Modifier.fillMaxSize().background(colorResource(R.color.contrast_colorBackground))
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         NavigationPages(stack, { it.size }) { path ->
             states.SaveableStateProvider(path.toString()) {
@@ -209,9 +212,9 @@ internal fun LibraryHost(
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalPlayerInset.current)) { data ->
             Snackbar(data,
-                containerColor = colorResource(R.color.contrast_colorBackgroundElevated),
-                contentColor = colorResource(R.color.contrast_colorOnSurface),
-                actionColor = colorResource(R.color.contrast_themeColor))
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                actionColor = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -236,34 +239,15 @@ internal fun LibraryPage(
     back: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     compact: Boolean = false,
+    scrolled: Boolean? = null,
     hideTitle: Boolean = false,
     backLabel: String? = LocalBackLabel.current,
     content: @Composable () -> Unit
 ) {
-    val behavior = if (compact || androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500) null else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val layer = rememberGraphicsLayer()
     val selection = LocalSongSelection.current
-    val modifier = Modifier.fillMaxSize()
-    Scaffold(
-        modifier = behavior?.let { modifier.nestedScroll(it.nestedScrollConnection) } ?: modifier,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            if (selection.active) Surface { SelectionHeader(selection) }
-            else Box(if (hideTitle) Modifier.statusBarsPadding() else Modifier) {
-                androidx.compose.animation.AnimatedVisibility(!hideTitle,
-                    enter = androidx.compose.animation.expandVertically(
-                        androidx.compose.animation.core.tween(210, easing = MusicEase)),
-                    exit = androidx.compose.animation.shrinkVertically(
-                        androidx.compose.animation.core.tween(175, easing = MusicEase))) {
-                    MusicHeader(title, back, behavior, backLabel = backLabel, layer = layer, actions = actions)
-                }
-            }
-        }
-    ) { padding ->
-        CompositionLocalProvider(LocalHeaderInset provides padding.calculateTopPadding()) {
-            Column(Modifier.fillMaxSize().recordBackdrop(layer)) { content() }
-        }
-    }
+    PageScaffold(title, back, actions, compact, scrolled, hideTitle, backLabel,
+        selectionHeader = if (selection.active) { { SelectionHeader(selection) } } else null,
+        content = content)
 }
 
 @Composable
@@ -295,7 +279,7 @@ private fun GeneralMenu(
                     Toast.makeText(activity, R.string.equalizer_not_found, Toast.LENGTH_LONG).show()
                 }
             }, showDivider = false)
-            DividerLine()
+            MenuGroupDivider()
             MenuAction({ Text(stringResource(R.string.home_menu_settings)) }, icon = R.drawable.ic_settings, onClick = {
                 expanded = false
                 onSettings()

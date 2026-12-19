@@ -20,6 +20,12 @@ import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.ui.compose.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.LibrarySpacing
+import com.vidalwannabe.cicada.designsystem.layouts.libraryGridColumns
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.artwork.Artwork
 
 private val colors = listOf(0xFF099F97, 0xFF738DEB, 0xFFDC8936, 0xFFE96B8C, 0xFFA65EB1,
     0xFFFA304B, 0xFF98AB4C, 0xFFEF9939, 0xFFED747C, 0xFF558395).map { Color(it) }
@@ -109,7 +115,7 @@ internal fun LibraryActions.BrowseCategories() {
         Category(stringResource(R.string.category_songs), Route(Page.SONGS), tracks.firstOrNull()?.cover(),
             R.drawable.ic_library_link_icon_songs)
     )
-    LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()), horizontalArrangement = Arrangement.spacedBy(12.dp),
+    LazyVerticalGrid(GridCells.Fixed(libraryGridColumns()), horizontalArrangement = Arrangement.spacedBy(LibrarySpacing.gridGap),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(start = PageMargin, end = PageMargin, bottom = LocalPlayerInset.current + 16.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {

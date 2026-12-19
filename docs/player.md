@@ -14,8 +14,8 @@ Cicada uses Jetpack Compose for the library, settings and playback panels. The d
 | Progress and favorite stars | ui/compose/player and LibraryViewModel | Keep scrubbing separate from the media clock. Rendering a favorite must never write it. |
 | Queue | ui/compose/player and ui/components/queue/QueueSnapshot | Map shuffled rows to underlying player indices. Duplicate songs are valid. |
 | Lyrics | ui/compose/player and ui/components/lyrics | Keep time selection independent of highlighting, scrolling and gesture handling. |
-| Cards and sorting | ui/compose/library and ui/adapters/LibraryOrder | Preserve native and pinned ordering. |
-| Typography, spacing, color, timing | values/cicada_design.xml, values/colors.xml, values-night and designsystem/CicadaMotion | Preserve existing day and night overrides. |
+| Cards and sorting | designsystem/components/cards, ui/compose/library and ui/adapters/LibraryOrder | Preserve native and pinned ordering. |
+| Typography, spacing, color, timing | designsystem/foundation, designsystem/motion, designsystem/components/player, res/values and res/values-night | Preserve existing day and night overrides. |
 
 PlayerHost coordinates the mini player, expanded panel and gestures. The library uses LiveData, and the playback connection exposes the Media3 session as a StateFlow. Keep position updates scoped to progress and lyrics, and keep frame-level animation local to the composable that draws it.
 

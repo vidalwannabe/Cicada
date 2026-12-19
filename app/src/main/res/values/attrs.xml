@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <attr name="colorControlNormal" format="color" />
     <attr name="colorOnSurface" format="color" />
     <attr name="colorTertiary" format="color" />
 </resources>

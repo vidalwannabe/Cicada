@@ -9,11 +9,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.designsystem.foundation.CicadaColors
+import com.vidalwannabe.cicada.designsystem.foundation.CicadaTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -27,7 +28,7 @@ internal fun CrashReport(log: String, close: () -> Unit) = CicadaTheme {
         Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp)) {
             SelectionContainer {
-                Text(log, Modifier.fillMaxWidth().background(colorResource(R.color.contrast_cardBackground),
+                Text(log, Modifier.fillMaxWidth().background(CicadaColors.card,
                     RoundedCornerShape(14.dp)).padding(16.dp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface)
             }

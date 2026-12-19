@@ -26,6 +26,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import android.os.SystemClock.elapsedRealtime
 import android.os.Parcelable
 import android.provider.MediaStore
 import android.util.Log
@@ -37,6 +38,8 @@ import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import com.vidalwannabe.cicada.R
@@ -52,6 +55,8 @@ import com.vidalwannabe.cicada.logic.putIfAbsentSupport
 import com.vidalwannabe.cicada.logic.utils.DatabaseUtils.getPrivatePlaylist
 import com.vidalwannabe.cicada.logic.utils.LrcUtils.Label
 import com.vidalwannabe.cicada.ui.LibraryViewModel
+import com.vidalwannabe.cicada.ui.LibraryScan
+import com.vidalwannabe.cicada.ui.LibraryIndex
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -85,13 +90,13 @@ object MediaStoreUtils {
         override val songList: MutableList<MediaItem>
     }
 
-    private data class AlbumImpl(
+    internal data class AlbumImpl(
         override val id: Long?,
         override val title: String?,
         override val artist: String?,
         override var artistId: Long?,
         override val albumYear: Int?,
-        override var cover: Uri?,
+        override val cover: Uri?,
         override val songList: MutableList<MediaItem>
     ) : Album
 
@@ -196,7 +201,7 @@ object MediaStoreUtils {
      * [LibraryStoreClass] collects above metadata classes
      * together for more convenient reading/writing.
      */
-    class LibraryStoreClass(
+    data class LibraryStoreClass(
         val songList: MutableList<MediaItem>,
         val albumList: MutableList<Album>,
         val albumArtistList: MutableList<Artist>,
@@ -243,7 +248,19 @@ object MediaStoreUtils {
         return node
     }
 
-    private fun readLibrary(context: Context, cache: FlacCache): LibraryStoreClass {
+    internal fun addToFolders(file: File, root: FileNode, shallow: FileNode, song: MediaItem, albumId: Long?): FileNode {
+        val node = handleMediaFolder(file.path, root)
+        node.addSong(song, albumId)
+        val parent = requireNotNull(file.parentFile)
+        // Equally named folders in different directories are separate collections.
+        shallow.folderList.getOrPut(parent.absolutePath) { FileNode(parent.name) }.addSong(song, albumId)
+        return node
+    }
+
+    private fun readLibrary(
+        context: Context, cache: FlacCache, coverFolders: MutableMap<Long, File>, progress: (Float?) -> Unit
+    ): LibraryStoreClass {
+        val started = elapsedRealtime()
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
                 listOf(
                     "audio/x-wav",
@@ -371,6 +388,7 @@ object MediaStoreUtils {
                 playlists.add(Pair(playlist, content))
             }
         }
+        val queries = elapsedRealtime()
         val idMap = if (foundPlaylistContent) hashMapOf<Long, MediaItem>() else null
         val cursor = context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -379,14 +397,18 @@ object MediaStoreUtils {
             null,
             MediaStore.Audio.Media.TITLE + " COLLATE UNICODE ASC",
         )
+        checkNotNull(cursor) { "MediaStore unavailable" }
+        val total = cursor.count
+        val queried = elapsedRealtime()
+        var tagNanos = 0L
         val recentlyAddedMap = PriorityQueue<Pair<Long, MediaItem>>(
             // PriorityQueue throws if initialCapacity < 1
-            (cursor?.count ?: 1).coerceAtLeast(1),
+            total.coerceAtLeast(1),
             Comparator { a, b ->
                 // reversed int order to sort from most recent to least recent
                 return@Comparator if (a.first == b.first) 0 else (if (a.first > b.first) -1 else 1)
             })
-        cursor?.use {
+        cursor.use {
             // Get columns from mediaStore.
             val idColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val titleColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
@@ -423,6 +445,7 @@ object MediaStoreUtils {
             val modifiedDateColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
 
             while (it.moveToNext()) {
+                if (!haveImgPerm && it.position % 32 == 0) progress(it.position.toFloat() / total)
                 val path = it.getStringOrNull(pathColumn) ?: continue
                 val duration = it.getLongOrNull(durationColumn)
                 val pathFile = File(path)
@@ -438,7 +461,9 @@ object MediaStoreUtils {
                 val modifiedDate = it.getLongOrNull(modifiedDateColumn)
                 val mp3 = path.endsWith(".mp3", true)
                 val tags = if (mp3 || path.endsWith(".flac", true) || mimeType == "audio/flac") {
+                    val start = System.nanoTime()
                     cache.read(pathFile, it.getLong(generationColumn), modifiedDate ?: 0L, it.getLong(sizeColumn), mp3)
+                        .also { tagNanos += System.nanoTime() - start }
                 } else FlacTags.EMPTY
                 val title = tags["TITLE"] ?: it.getStringOrNull(titleColumn) ?: pathFile.nameWithoutExtension
                 val storeArtist = it.getStringOrNull(artistColumn)?.takeUnless { name -> name == "<unknown>" }
@@ -611,63 +636,26 @@ object MediaStoreUtils {
                         mutableListOf()
                     )
                 }.songList.add(song)
-                val fn = handleMediaFolder(path, root)
-                fn.addSong(song, albumId)
+                val fn = addToFolders(pathFile, root, shallowRoot, song, albumId)
                 if (albumId != null) {
                     coverCache?.putIfAbsentSupport(albumId, Pair(pathFile.parentFile!!, fn))
                 }
-                // Equally named folders in different directories are separate collections.
-                shallowRoot.folderList.getOrPut(fldPath) { FileNode(pathFile.parentFile!!.name) }
-                    .addSong(song, albumId)
                 folders.add(fldPath)
             }
         }
 
-        // Parse all the lists.
-        val allowedCoverExtensions = listOf("jpg", "png", "jpeg", "bmp", "tiff", "tif", "webp")
+        progress(null)
+        val scanned = elapsedRealtime()
         val albumList = albumMap.values.onEach {
-            if (it.artistId == null) {
-                it.artistId = artistCacheMap[it.artist]
-            }
-            // coverCache == null if !haveImgPerm
-            coverCache?.get(it.id)?.let { p ->
-                // if this is false, folder contains >1 albums
-                if (p.second.albumId == it.id) {
-                    var bestScore = 0
-                    var bestFile: File? = null
-                    try {
-                        val files = p.first.listFiles() ?: return@let
-                        for (file in files) {
-                            if (file.extension !in allowedCoverExtensions)
-                                continue
-                            var score = 1
-                            when (file.extension) {
-                                "jpg" -> score += 3
-                                "png" -> score += 2
-                                "jpeg" -> score += 1
-                            }
-                            if (file.nameWithoutExtension == "albumart") score += 24
-                            else if (file.nameWithoutExtension == "cover") score += 20
-                            else if (file.nameWithoutExtension.startsWith("albumart")) score += 16
-                            else if (file.nameWithoutExtension.startsWith("cover")) score += 12
-                            else if (file.nameWithoutExtension.contains("albumart")) score += 8
-                            else if (file.nameWithoutExtension.contains("cover")) score += 4
-                            if (bestScore < score) {
-                                bestScore = score
-                                bestFile = file
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.e(TAG, Log.getStackTraceString(e))
-                    }
-                    // allow .jpg or .png files with any name, but only permit more exotic
-                    // formats if name contains either cover or albumart
-                    if (bestScore >= 3) {
-                        bestFile?.let { f -> it.cover = f.toUri() }
-                    }
-                }
-            }
+            if (it.artistId == null) it.artistId = artistCacheMap[it.artist]
         }.toMutableList<Album>()
+        coverCache?.forEach { (id, pair) ->
+            // Ignore folders shared by multiple albums.
+            if (pair.second.albumId == id) coverFolders[id] = pair.first
+        }
+        Log.i("CicadaScan", "rows=$total queries=${queries-started}ms media=${queried-queries}ms " +
+            "scan=${scanned-queried}ms tags=${tagNanos/1000000}ms hits=${cache.hits} misses=${cache.misses} " +
+            "files=${cache.fileNanos/1000000}ms")
         val artistList = artistMap.values.toMutableList()
         val albumArtistList = albumArtistMap.entries.map { (artist, albumsAndSongs) ->
             val releases = albumsAndSongs.first.values.toMutableList()
@@ -713,14 +701,89 @@ object MediaStoreUtils {
         )
     }
 
+    private suspend fun LibraryStoreClass.resolveCovers(
+        folders: Map<Long, File>, cached: MutableMap<String, FolderCover>, progress: (Float) -> Unit
+    ): LibraryStoreClass {
+        if (folders.isEmpty()) return this
+        val start = elapsedRealtime()
+        val results = hashMapOf<Long, Uri>()
+        val previous = cached.toMap()
+        cached.clear()
+        var reused = 0
+        var processed = 0
+        for ((id, folder) in folders) {
+            currentCoroutineContext().ensureActive()
+            try {
+                val stamp = folder.lastModified()
+                val old = previous[folder.path]
+                val entry = if (old != null && old.validAt(stamp)) {
+                    reused++
+                    old
+                } else {
+                    folder.listFiles()?.let { FolderCover(stamp, bestCover(it)?.name) }
+                }
+                if (entry != null) {
+                    cached[folder.path] = entry
+                    entry.name?.let { results[id] = File(folder, it).toUri() }
+                }
+            } catch (_: SecurityException) {
+                // Fall back to embedded artwork and retry this folder on the next scan.
+            }
+            processed++
+            if (processed % 8 == 0 || processed == folders.size) progress(processed.toFloat() / folders.size)
+        }
+        Log.i("CicadaScan", "covers=${elapsedRealtime() - start}ms folders=$processed reused=$reused")
+        if (results.isEmpty()) return this
+
+        // A first launch can already be displaying these albums. Do not mutate published items.
+        val albums = albumList.mapTo(mutableListOf()) { album ->
+            results[album.id]?.let { (album as AlbumImpl).copy(cover = it) } ?: album
+        }
+        val updated = albums.associateBy { it.id }
+        fun List<Artist>.withCovers() = mapTo(mutableListOf()) { artist ->
+            artist.copy(albumList = artist.albumList.mapTo(mutableListOf()) { updated.getValue(it.id) })
+        }
+        return copy(albumList = albums, artistList = artistList.withCovers(),
+            albumArtistList = albumArtistList.withCovers())
+    }
+
     suspend fun updateLibraryWithInCoroutine(
         libraryViewModel: LibraryViewModel,
         context: Context
     ) {
-        val (pairObject, index) = withContext(Dispatchers.IO) {
-            val store = FlacCache(context).use { readLibrary(context, it) }
-            store to com.vidalwannabe.cicada.ui.LibraryIndex(store)
+        val initial = libraryViewModel.mediaItemList.value == null
+        withContext(Dispatchers.IO) {
+            val snapshot = LibrarySnapshot(context)
+            if (initial) {
+                val start = elapsedRealtime()
+                snapshot.restore()?.let { cached ->
+                    val index = LibraryIndex(cached)
+                    Log.i("CicadaScan", "restore=${elapsedRealtime() - start}ms tracks=${cached.songList.size}")
+                    publish(libraryViewModel, context, cached, index)
+                }
+            }
+            val folders = hashMapOf<Long, File>()
+            val tracks = FlacCache(context).use { cache ->
+                readLibrary(context, cache, folders) { libraryViewModel.scan.value = LibraryScan.Running(it) }
+            }
+            val showBeforeCovers = libraryViewModel.mediaItemList.value == null && folders.isNotEmpty()
+            if (showBeforeCovers) publish(libraryViewModel, context, tracks, LibraryIndex(tracks))
+            val store = tracks.resolveCovers(folders, snapshot.covers) {
+                libraryViewModel.scan.value = LibraryScan.Running(it)
+            }
+            if (!showBeforeCovers || store !== tracks) {
+                val start = elapsedRealtime()
+                val index = LibraryIndex(store)
+                Log.i("CicadaScan", "index=${elapsedRealtime() - start}ms")
+                publish(libraryViewModel, context, store, index)
+            }
+            snapshot.save(store)
         }
+    }
+
+    private suspend fun publish(
+        libraryViewModel: LibraryViewModel, context: Context, pairObject: LibraryStoreClass, index: LibraryIndex
+    ) {
         withContext(Dispatchers.Main) {
             libraryViewModel.index = index
             libraryViewModel.mediaItemList.value = pairObject.songList
@@ -729,7 +792,7 @@ object MediaStoreUtils {
             libraryViewModel.albumArtistItemList.value = pairObject.albumArtistList
             libraryViewModel.genreItemList.value = pairObject.genreList
             libraryViewModel.dateItemList.value = pairObject.dateList
-            libraryViewModel.playlistList.value = pairObject.playlistList
+            libraryViewModel.playlists.refresh(context, pairObject.playlistList, index)
             libraryViewModel.folderStructure.value = pairObject.folderStructure
             libraryViewModel.shallowFolderStructure.value = pairObject.shallowFolder
             libraryViewModel.allFolderSet.value = pairObject.folders

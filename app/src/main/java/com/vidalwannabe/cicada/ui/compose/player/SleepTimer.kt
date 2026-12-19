@@ -1,13 +1,11 @@
 package com.vidalwannabe.cicada.ui.compose.player
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,8 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -27,8 +23,15 @@ import androidx.media3.session.MediaController
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.setTimer
 import com.vidalwannabe.cicada.ui.compose.*
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.launch
+import com.vidalwannabe.cicada.designsystem.interaction.HapticCue
+import com.vidalwannabe.cicada.designsystem.interaction.rememberHaptic
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.foundation.CicadaColors
+import com.vidalwannabe.cicada.designsystem.motion.PlayerMotion
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicTextButton
 
 @Composable
 internal fun TimerDialog(player: MediaController, duration: Int, dismiss: () -> Unit) {
@@ -38,12 +41,12 @@ internal fun TimerDialog(player: MediaController, duration: Int, dismiss: () -> 
     val total by remember { derivedStateOf { hour.firstVisibleItemIndex * 60 + minute.firstVisibleItemIndex } }
     Dialog(dismiss) {
         val reveal = remember { Animatable(0f) }
-        LaunchedEffect(Unit) { reveal.animateTo(1f, tween(220, easing = MusicEase)) }
+        LaunchedEffect(Unit) { reveal.animateTo(1f, PlayerMotion.timer) }
         Surface(Modifier.graphicsLayer {
             scaleX = .94f + reveal.value * .06f
             scaleY = scaleX
             alpha = reveal.value
-        }, shape = RoundedCornerShape(21.dp), color = colorResource(R.color.music_menu)) {
+        }, shape = RoundedCornerShape(21.dp), color = CicadaColors.menu) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 19.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.player_timer), style = musicTypography.titleMedium)
@@ -56,10 +59,10 @@ internal fun TimerDialog(player: MediaController, duration: Int, dismiss: () -> 
                     }
                 }
                 if (duration > 0) MusicTextButton(R.string.player_stop_timer) { player.setTimer(0); dismiss() }
-                HorizontalDivider(color = colorResource(R.color.music_separator), thickness = .5.dp)
+                HorizontalDivider(color = CicadaColors.separator, thickness = .5.dp)
                 Row(Modifier.fillMaxWidth().height(49.dp), verticalAlignment = Alignment.CenterVertically) {
                     MusicTextButton(android.R.string.cancel, Modifier.weight(1f), onClick = dismiss)
-                    VerticalDivider(color = colorResource(R.color.music_separator), thickness = .5.dp)
+                    VerticalDivider(color = CicadaColors.separator, thickness = .5.dp)
                     Box(Modifier.weight(1f).fillMaxHeight()
                         .musicTap(total > 0 && !hour.isScrollInProgress && !minute.isScrollInProgress) {
                             player.setTimer(total * 60_000)
@@ -76,12 +79,12 @@ internal fun TimerDialog(player: MediaController, duration: Int, dismiss: () -> 
 
 @Composable
 private fun TimerWheel(list: LazyListState, count: Int, label: Int) {
-    val view = LocalView.current
+    val feedback = rememberHaptic(HapticCue.Wheel)
     val scope = rememberCoroutineScope()
     val title = stringResource(label)
     LaunchedEffect(list) {
         snapshotFlow { list.firstVisibleItemIndex }.collect {
-            if (list.isScrollInProgress) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            if (list.isScrollInProgress) feedback()
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {

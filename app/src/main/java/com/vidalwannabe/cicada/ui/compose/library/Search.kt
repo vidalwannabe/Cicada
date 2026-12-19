@@ -1,10 +1,8 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
 import android.content.Context
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,8 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.*
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.media3.common.MediaItem
@@ -22,13 +18,21 @@ import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.*
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import com.vidalwannabe.cicada.ui.fragments.RankedResults
 import com.vidalwannabe.cicada.ui.fragments.matchQuery
 import com.vidalwannabe.cicada.ui.fragments.SearchCandidates
 import org.json.JSONArray
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.Layout
+import com.vidalwannabe.cicada.designsystem.layouts.LibraryFastScroll
+import com.vidalwannabe.cicada.designsystem.navigation.LocalHeaderInset
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.inputs.MusicField
+import com.vidalwannabe.cicada.designsystem.components.inputs.SegmentedPicker
+import com.vidalwannabe.cicada.designsystem.components.rows.Section
+import com.vidalwannabe.cicada.designsystem.components.rows.ListDivider
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicTextButton
 
 private data class Results(
     val query: String,
@@ -139,17 +143,8 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
         }
         val labels = listOf(R.string.search_everything, R.string.category_artists, R.string.category_albums, R.string.category_songs)
         if (query.isNotBlank() && !selection.active) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = 6.dp)
-                .background(colorResource(R.color.music_search), RoundedCornerShape(9.dp)).padding(2.dp)) {
-                labels.forEachIndexed { index, label ->
-                    val fill by animateColorAsState(if (index == filter) MaterialTheme.colorScheme.background
-                        else Color.Transparent, label = "Search scope")
-                    Box(Modifier.weight(1f).heightIn(min = 36.dp).background(fill, RoundedCornerShape(7.dp))
-                        .semantics { selected = index == filter }.musicTap { filter = index }, Alignment.Center) {
-                        Text(stringResource(label), style = musicTypography.labelMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+            Box(Modifier.fillMaxWidth().padding(horizontal = PageMargin)) {
+                SegmentedPicker(labels.map { stringResource(it) }, filter) { filter = it }
             }
         }
         Box(Modifier.fillMaxSize().imePadding()) {
@@ -164,7 +159,7 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
                             MusicTextButton(R.string.clear_history) { update(emptyList()) }
                         }
                     }
-                    items(history, key = { it }) { term ->
+                    itemsIndexed(history, key = { _, term -> term }) { index, term ->
                         Row(Modifier.fillMaxWidth().musicTap {
                             input = term
                             pending = true
@@ -175,7 +170,7 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
                                 Modifier.size(44.dp).musicTap { update(history - term) }.padding(14.dp),
                                 MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        DividerLine(Modifier.padding(start = PageMargin))
+                        if (index < history.lastIndex) ListDivider()
                     }
                 }
                 result?.takeIf { it.query == query }?.let { matches ->
@@ -199,18 +194,24 @@ internal fun LibraryActions.Search(active: Boolean, general: @Composable RowScop
                             R.string.category_songs -> itemsIndexed(matches.tracks.items) { index, _ ->
                                 TrackRow(matches.tracks.items, index, beforePlay = { submit(); manager.clearFocus() })
                             }
-                            R.string.category_artists -> items(matches.artists.items) {
-                                GroupRow(it, Layout.ARTIST_LIST) { submit(); open(it.route()) }
-                            }
-                            else -> items(matches.albums.items) {
-                                GroupRow(it, Layout.LIST) { submit(); open(it.route()) }
+                            else -> {
+                                val artists = label == R.string.category_artists
+                                val results = if (artists) matches.artists.items else matches.albums.items
+                                val layout = if (artists) Layout.ARTIST_LIST else Layout.LIST
+                                itemsIndexed(results) { index, group ->
+                                    GroupRow(group, layout, showDivider = index < results.lastIndex) {
+                                        submit()
+                                        open(group.route())
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
             val count by remember(state) { derivedStateOf { state.layoutInfo.totalItemsCount } }
-            LibraryFastScroll(state, count, columns = 1, hint = { null }, modifier = Modifier.align(Alignment.CenterEnd))
+            LibraryFastScroll(state, count, columns = 1, hint = { null },
+                modifier = Modifier.align(Alignment.CenterEnd).padding(bottom = LocalPlayerInset.current))
         }
     }
 }

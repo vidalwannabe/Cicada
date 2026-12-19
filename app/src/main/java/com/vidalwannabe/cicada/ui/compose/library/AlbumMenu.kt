@@ -2,10 +2,15 @@ package com.vidalwannabe.cicada.ui.compose.library
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.ui.compose.*
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
+import com.vidalwannabe.cicada.designsystem.components.menus.CicadaMenu
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuPreview
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuAction
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuGroupDivider
 
 internal fun Store.Album.creditedArtists(): List<String> {
     fun String.isArtistName() = isNotBlank() && !equals("<unknown>", ignoreCase = true)
@@ -23,43 +28,67 @@ internal fun Store.Album.creditedArtists(): List<String> {
 }
 
 @Composable
-internal fun LibraryActions.AlbumMenu(album: Store.Album, expanded: Boolean, onDismiss: () -> Unit) {
+internal fun LibraryActions.AlbumMenu(
+    album: Store.Album,
+    expanded: Boolean,
+    inDetailPage: Boolean = false,
+    onDismiss: () -> Unit
+) {
     CicadaMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        val hasTracks = album.songList.isNotEmpty()
-        val saved = album.favoriteKey() in LocalAlbumFavorites.current
-        MenuPreview(album.coverModel(), album.label(), album.artist)
-        MenuAction({ Text(stringResource(if (saved) R.string.album_remove_favorite else R.string.album_add_favorite)) },
-            { onDismiss(); setAlbumFavorite(album, !saved) },
-            icon = if (saved) R.drawable.ic_star_filled else R.drawable.ic_star)
-        MenuAction(
-            text = { Text(stringResource(R.string.player_play)) }, icon = R.drawable.ic_apple_play,
-            enabled = hasTracks,
-            onClick = {
-                onDismiss()
-                playback.playAll(orderAlbumTracks(album.songList), shuffle = false)
-            }
-        )
+        val orderedTracks = remember(album) { orderAlbumTracks(album.songList) }
+        val hasTracks = orderedTracks.isNotEmpty()
+        val artists = remember(album) { album.creditedArtists() }
+        if (!inDetailPage) {
+            MenuPreview(album.coverModel(), album.label(), album.artist)
+            MenuAction(
+                text = { Text(stringResource(R.string.player_play)) }, icon = R.drawable.ic_apple_play,
+                enabled = hasTracks,
+                onClick = {
+                    onDismiss()
+                    playback.playAll(orderedTracks, shuffle = false)
+                }
+            )
+            MenuAction(
+                text = { Text(stringResource(R.string.shuffle)) }, icon = R.drawable.ic_shuffle,
+                enabled = hasTracks,
+                onClick = {
+                    onDismiss()
+                    playback.playAll(orderedTracks, shuffle = true)
+                },
+                showDivider = false
+            )
+            MenuGroupDivider()
+        }
+        AddToPlaylistAction(orderedTracks, onDismiss, showDivider = false)
+        MenuGroupDivider()
         MenuAction(
             text = { Text(stringResource(R.string.play_next)) }, icon = R.drawable.ic_playlist_play,
             enabled = hasTracks,
             onClick = {
                 onDismiss()
-                playback.enqueueNext(orderAlbumTracks(album.songList))
+                playback.enqueueNext(orderedTracks)
             }
         )
         MenuAction(
-            text = { Text(stringResource(R.string.shuffle)) }, icon = R.drawable.ic_shuffle,
+            text = { Text(stringResource(R.string.play_last)) }, icon = R.drawable.ic_playlist_play_last,
             enabled = hasTracks,
             onClick = {
                 onDismiss()
-                playback.playAll(orderAlbumTracks(album.songList), shuffle = true)
-            }
+                playback.enqueueLast(orderedTracks)
+            },
+            showDivider = false
         )
-        val artists = album.creditedArtists()
-        MenuAction({ Text(stringResource(R.string.radio_create)) }, {
-            onDismiss()
-            activity.playStation(album.songList, related = true)
-        }, hasTracks, R.drawable.ic_radio, showDivider = artists.isNotEmpty())
+        MenuGroupDivider()
+        MenuAction(
+            { Text(stringResource(R.string.radio_create)) },
+            {
+                onDismiss()
+                activity.playStation(orderedTracks, related = true)
+            },
+            hasTracks,
+            R.drawable.ic_radio,
+            showDivider = artists.isNotEmpty()
+        )
         artists.forEachIndexed { index, name ->
             MenuAction(
                 text = { Text(stringResource(R.string.go_to_name, name)) }, icon = R.drawable.ic_groups,
@@ -68,6 +97,28 @@ internal fun LibraryActions.AlbumMenu(album: Store.Album, expanded: Boolean, onD
                     openArtist(name)
                 },
                 showDivider = index < artists.lastIndex
+            )
+        }
+        if (!inDetailPage) {
+            val saved = album.favoriteKey() in LocalAlbumFavorites.current
+            MenuGroupDivider()
+            MenuAction(
+                { Text(stringResource(if (saved) R.string.menu_undo_favorite else R.string.menu_favorite)) },
+                { onDismiss(); setAlbumFavorite(album, !saved) },
+                icon = if (saved) R.drawable.ic_star_slash else R.drawable.ic_star,
+                showDivider = false
+            )
+        }
+        if (inDetailPage) {
+            MenuGroupDivider()
+            MenuAction(
+                text = { Text(stringResource(R.string.home_menu_settings)) },
+                icon = R.drawable.ic_settings,
+                onClick = {
+                    onDismiss()
+                    openSettings()
+                },
+                showDivider = false
             )
         }
     }

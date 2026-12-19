@@ -1,0 +1,22 @@
+<resources>
+    <string name="sym_title">Import Data</string>
+    <string name="sym_summary">Symfonium backup</string>
+    <string name="sym_hint">Choose a Symfonium backup. Only local listening data is read. No password is needed for readable user data.</string>
+    <string name="sym_pick">Choose backup</string>
+    <string name="sym_songs">Favorite songs</string>
+    <string name="sym_albums">Favorite albums</string>
+    <string name="sym_artists">Favorite artists</string>
+    <string name="sym_plays">Play counts</string>
+    <string name="sym_skips">Skip counts</string>
+    <string name="sym_history">Dated history for selected counts</string>
+    <string name="sym_resume">Resume points in song menus</string>
+    <string name="sym_resume_at">Resume at %1$d:%2$02d</string>
+    <string name="sym_missing">%1$d matched · %2$d unmatched</string>
+    <string name="sym_merge">Existing favorites and plays are kept. History and counters are combined without counting the same plays twice. Unmatched items are skipped.</string>
+    <string name="sym_apply">Import selection</string>
+    <string name="sym_done">Import complete.</string>
+    <string name="sym_load_library">Wait for your library to load and choose the backup again.</string>
+    <string name="sym_invalid">Unable to read this backup. Choose a compatible Symfonium backup with local songs.</string>
+    <string name="sym_protected">The listening data is encrypted. This import requires readable user data.</string>
+    <string name="sym_write_error">Import incomplete. You can safely retry the same file.</string>
+</resources>

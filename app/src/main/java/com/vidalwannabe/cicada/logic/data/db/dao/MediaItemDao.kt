@@ -27,6 +27,9 @@ interface MediaItemDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun addMemberships(items: List<PlaylistMediaItemCrossRef>)
 
+    @Query("DELETE FROM `$PLAYLIST_MEDIA_ITEM_CROSS_REF_TABLE_NAME` WHERE `${PlaylistMediaItemCrossRef.PLAYLIST_ID_COLUMN}` = :playlistId")
+    fun clearPlaylist(playlistId: Long)
+
     /**
      * Delete song.
      */

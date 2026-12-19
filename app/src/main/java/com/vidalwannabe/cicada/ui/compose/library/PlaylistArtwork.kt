@@ -33,15 +33,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.vidalwannabe.cicada.R
-import com.vidalwannabe.cicada.ui.compose.CicadaMenu
-import com.vidalwannabe.cicada.ui.compose.MenuAction
 import com.vidalwannabe.cicada.logic.appPreferences
 import com.vidalwannabe.cicada.logic.getStringStrict
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
-import com.vidalwannabe.cicada.ui.compose.Artwork
 import com.vidalwannabe.cicada.ui.compose.cover
 import java.io.File
 import java.io.IOException
+import com.vidalwannabe.cicada.designsystem.components.menus.CicadaMenu
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuAction
+import com.vidalwannabe.cicada.designsystem.components.artwork.Artwork
 
 private const val COVER_DIRECTORY = "playlist-artwork"
 private const val MAX_COVER_DIMENSION = 1280

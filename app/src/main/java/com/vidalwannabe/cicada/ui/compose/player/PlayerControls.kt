@@ -1,52 +1,41 @@
 package com.vidalwannabe.cicada.ui.compose.player
 
-import com.vidalwannabe.cicada.core.playback.Quality
-import com.vidalwannabe.cicada.core.playback.qualityOf
-import com.vidalwannabe.cicada.core.playback.quality
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import kotlinx.coroutines.delay
 import com.vidalwannabe.cicada.R
-import com.vidalwannabe.cicada.ui.compose.*
+import com.vidalwannabe.cicada.core.playback.Quality
+import com.vidalwannabe.cicada.core.playback.quality
+import com.vidalwannabe.cicada.core.playback.qualityOf
 import com.vidalwannabe.cicada.ui.components.controls.PlaybackProgress
+import com.vidalwannabe.cicada.ui.compose.*
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.PlayerMotion
+import com.vidalwannabe.cicada.designsystem.components.player.playerPrimary
+import com.vidalwannabe.cicada.designsystem.components.player.playerSecondary
+import com.vidalwannabe.cicada.designsystem.components.player.PlayerSlider
+import com.vidalwannabe.cicada.designsystem.components.badges.QualityBadge
 
 @Composable
 internal fun playbackPosition(player: MediaController, playing: Boolean, position: () -> Long): State<Long> {
@@ -114,7 +103,7 @@ internal fun Progress(player: MediaController, item: MediaItem, playing: Boolean
 
 @Composable
 private fun ProgressLabels(elapsed: String, remaining: String, quality: Quality?, scrubbing: Boolean) {
-    val color by animateColorAsState(if (scrubbing) primary else secondary, tween(130), label = "Time contrast")
+    val color by animateColorAsState(if (scrubbing) playerPrimary else playerSecondary, PlayerMotion.timeLabel, label = "Time contrast")
     val style = remember { musicTypography.labelMedium.copy(fontSize = 12.sp, fontFeatureSettings = "tnum") }
     Row(Modifier.fillMaxWidth().heightIn(min = 17.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(elapsed, Modifier.weight(1f), color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -122,46 +111,6 @@ private fun ProgressLabels(elapsed: String, remaining: String, quality: Quality?
         Text(remaining, Modifier.weight(1f), color, style = style, maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.End, overflow = TextOverflow.Ellipsis)
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun PlayerSlider(
-    value: Float, maximum: Float, description: String,
-    onChange: (Float) -> Unit, onFinished: () -> Unit,
-    modifier: Modifier = Modifier, enabled: Boolean = true
-) {
-    val interactions = remember { MutableInteractionSource() }
-    val dragging by interactions.collectIsDraggedAsState()
-    val pressed by interactions.collectIsPressedAsState()
-    val adjusting = dragging || pressed
-    val opacity by animateFloatAsState(if (adjusting) 1f else .68f, tween(130), label = "Slider tint")
-    val thickness by animateFloatAsState(if (adjusting) 12f else 6f, tween(140), label = "Track height")
-    Slider(
-        interactionSource = interactions,
-        value = value.coerceIn(0f, maximum),
-        onValueChange = onChange,
-        onValueChangeFinished = onFinished,
-        modifier = modifier.fillMaxWidth().height(36.dp).semantics { contentDescription = description },
-        enabled = enabled,
-        valueRange = 0f..maximum,
-        thumb = {},
-        track = { state ->
-            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                val height = thickness.dp.toPx()
-                val top = (size.height - height) / 2f
-                val fraction = (state.value / maximum).coerceIn(0f, 1f)
-                val radius = CornerRadius(height / 2f)
-                drawRoundRect(secondary.copy(alpha = .26f), Offset(0f, top), Size(size.width, height), radius)
-                if (fraction > 0) {
-                    val width = size.width * fraction
-                    val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
-                    drawRoundRect(primary.copy(alpha = opacity), topLeft = Offset(left, top),
-                        size = Size(width, height), cornerRadius = radius)
-                }
-            }
-        }
-    )
 }
 
 @Composable
@@ -172,7 +121,7 @@ internal fun Volume(modifier: Modifier = Modifier) {
     val maximum = remember(audio) { audio.getStreamMaxVolume(stream).coerceAtLeast(1) }
     var volume by remember(audio) { mutableIntStateOf(audio.getStreamVolume(stream)) }
     var preview by remember(audio) { mutableStateOf<Float?>(null) }
-    val animated by animateFloatAsState(volume.toFloat(), tween(100), label = "Volume")
+    val animated by animateFloatAsState(volume.toFloat(), PlayerMotion.volume, label = "Volume")
     DisposableEffect(context, audio) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -191,7 +140,7 @@ internal fun Volume(modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // The plain speaker fills more of its viewport than the horn in the three-wave icon.
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_speaker_24dp), null, Modifier.size(12.5.dp), secondary)
+            Icon(painterResource(R.drawable.ic_speaker_24dp), null, Modifier.size(12.5.dp), playerSecondary)
         }
         Spacer(Modifier.width(10.dp))
         PlayerSlider(
@@ -211,6 +160,6 @@ internal fun Volume(modifier: Modifier = Modifier) {
             enabled = !audio.isVolumeFixed
         )
         Spacer(Modifier.width(10.dp))
-        Icon(painterResource(R.drawable.ic_speaker_wave_3_24dp), null, Modifier.size(20.dp), secondary)
+        Icon(painterResource(R.drawable.ic_speaker_wave_3_24dp), null, Modifier.size(20.dp), playerSecondary)
     }
 }

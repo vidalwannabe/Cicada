@@ -1,6 +1,5 @@
 package com.vidalwannabe.cicada.ui.compose.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -9,28 +8,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.border
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,18 +33,36 @@ import androidx.media3.common.MediaItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.ui.isLocal
 import com.vidalwannabe.cicada.logic.getFile
 import com.vidalwannabe.cicada.logic.utils.CalculationUtils.convertDurationToTimeStamp
 import com.vidalwannabe.cicada.logic.utils.FlacReader
 import com.vidalwannabe.cicada.logic.utils.FlacInfo
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
-import com.vidalwannabe.cicada.logic.utils.PlayCounts
 import com.vidalwannabe.cicada.ui.compose.*
 import com.vidalwannabe.cicada.logic.utils.Note
 import com.vidalwannabe.cicada.core.catalog.tag
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.random.Random
+import com.vidalwannabe.cicada.designsystem.layouts.DetailHeader
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.SnappingShelf
+import com.vidalwannabe.cicada.designsystem.navigation.LocalHeaderInset
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.indicators.MusicEmpty
+import com.vidalwannabe.cicada.designsystem.components.rows.Section
+import com.vidalwannabe.cicada.designsystem.components.rows.DividerLine
+import com.vidalwannabe.cicada.designsystem.components.rows.ListDivider
+import com.vidalwannabe.cicada.designsystem.components.badges.commonQuality
+import com.vidalwannabe.cicada.designsystem.components.badges.QualityBadge
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicIconButton
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicTextButton
+import com.vidalwannabe.cicada.designsystem.components.dialogs.CicadaDialog
+import com.vidalwannabe.cicada.designsystem.components.artwork.Artwork
+import android.widget.Toast
+import kotlinx.coroutines.launch
 
 internal fun <T : Store.Item> List<T>?.resolve(route: Route): T? {
     val entries = orEmpty()
@@ -79,7 +88,7 @@ internal fun LibraryActions.DetailPage(route: Route, back: () -> Unit) {
                     FavoriteButton(saved, R.string.album_add_favorite, R.string.album_remove_favorite) {
                         setAlbumFavorite(album, !saved)
                     }
-                    DetailMenu { expanded, dismiss -> AlbumMenu(album, expanded, dismiss) }
+                    DetailMenu { expanded, dismiss -> AlbumMenu(album, expanded, inDetailPage = true, onDismiss = dismiss) }
                 }) { list -> AlbumPage(album, list) }
             }
         }
@@ -90,8 +99,9 @@ internal fun LibraryActions.DetailPage(route: Route, back: () -> Unit) {
         }
         Page.GENRE -> {
             val genre = library.genreItemList.observeValue().resolve(route)
+            val tracks = genre?.songList ?: route.title?.let { LocalRecommendations.current.genres[it] }
             LibraryPage(genre?.label() ?: route.title ?: stringResource(R.string.unknown_genre), back) {
-                if (genre != null) GenrePage(genre.songList)
+                if (tracks != null) GenrePage(tracks)
             }
         }
         Page.DATE -> {
@@ -136,7 +146,8 @@ private fun MediaDetailPage(title: String, back: () -> Unit, actions: @Composabl
             first != null && (first.index > 0 || first.size + first.offset <= threshold)
         }
     }
-    LibraryPage(if (showTitle) title else "", back, actions = actions, compact = true) { content(state) }
+    LibraryPage(if (showTitle) title else "", back, actions = actions, compact = true,
+        scrolled = state.canScrollBackward) { content(state) }
 }
 
 @Composable
@@ -179,10 +190,11 @@ private fun LibraryActions.AlbumPage(album: Store.Album, list: LazyListState) {
     val year = album.albumYear?.takeIf { it > 0 }
     val info = if (description == null || genre == null || label == null || year == null)
         catalogInfo(album.coverModel().catalog?.takeIf { it.album != null }) else null
-    LazyColumn(Modifier.fillMaxSize().aboutFooter(list), state = list,
+    val note = (description ?: info?.description)?.trim()?.takeIf { it.isNotEmpty() }
+    LazyColumn(Modifier.fillMaxSize(), state = list,
         contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 22.dp)) {
         item("album-header") {
-            MediaHeader(album.label(), tracks, cover = { Artwork(album.coverModel(), it,
+            MediaHeader(album.label(), tracks, hasDescription = note != null, cover = { Artwork(album.coverModel(), it,
                 stringResource(R.string.album_cover)) }) {
                 AlbumArtists(credits)
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -198,6 +210,12 @@ private fun LibraryActions.AlbumPage(album: Store.Album, list: LazyListState) {
                 }
             }
         }
+        if (note != null) {
+            item(key = ABOUT_SECTION) {
+                AlbumDescription(note, description == null, Modifier.padding(horizontal = PageMargin, vertical = 14.dp))
+                ListDivider()
+            }
+        }
         tracks.forEachIndexed { index, track ->
             if (showDiscs && track.disc != tracks.getOrNull(index - 1)?.disc) {
                 item("disc:${track.disc}") { Section("${stringResource(R.string.disc)} ${track.disc}") }
@@ -205,13 +223,11 @@ private fun LibraryActions.AlbumPage(album: Store.Album, list: LazyListState) {
             item("track:${track.mediaId}", contentType = "track") {
                 val artist = track.mediaMetadata.artist.tag()
                 TrackRow(tracks, index, number = track.number?.toString() ?: "–",
+                    showDivider = index < tracks.lastIndex && (!showDiscs || track.disc == tracks[index + 1].disc),
                     hideArtist = artist == null || credits.any { it.equals(artist, true) } || artist == album.artist)
             }
         }
         item { ReleaseSummary(tracks, label ?: info?.label) }
-        (description ?: info?.description)?.let { note ->
-            item(key = ABOUT_SECTION) { AboutSection(album.label(), note, description == null) }
-        }
         homeSection(R.string.album_versions, versions.isNotEmpty()) { HomeAlbumShelf(versions) }
         homeSection(R.string.more_by_artist, more.isNotEmpty() && !album.artist.isNullOrBlank(),
             titleArgument = album.artist) {
@@ -238,53 +254,114 @@ private fun LibraryActions.AlbumArtists(names: List<String>) {
 private fun LibraryActions.PlaylistPage(playlist: Store.Playlist, back: () -> Unit) {
     val tracks = playlist.songList
     val favorite = isPlaylistFavorite(playlist)
+    val editor = LocalPlaylistEditor.current
+    val scope = rememberCoroutineScope()
+    var sortOrder by rememberSaveable(playlist.id) { mutableStateOf(PlaylistSortOrder.PLAYLIST_ORDER) }
+    var sortAscending by rememberSaveable(playlist.id) { mutableStateOf(true) }
+    var confirmDelete by remember(playlist.id) { mutableStateOf(false) }
+    val displayedTracks = remember(tracks, sortOrder, sortAscending) {
+        sortPlaylistTracks(tracks, sortOrder, sortAscending)
+    }
     MediaDetailPage(playlist.label(), back, actions = {
-        FavoriteButton(favorite, R.string.playlist_add_favorite, R.string.playlist_remove_favorite) {
-            setPlaylistFavorite(playlist, !favorite)
+        if (playlist.isLocal) {
+            MusicIconButton(R.drawable.ic_music_plus, R.string.playlist_add_music) { editor.addTo(playlist) }
+        } else if (displayedTracks.isNotEmpty()) {
+            MusicIconButton(R.drawable.ic_music_plus, R.string.playlist_add_to) { editor.choose(displayedTracks) }
         }
-        DetailMenu { expanded, dismiss -> PlaylistMenu(playlist, expanded, dismiss) }
+        DetailMenu { expanded, dismiss ->
+            PlaylistMenu(
+                playlist = playlist,
+                expanded = expanded,
+                onDismiss = dismiss,
+                inDetailPage = true,
+                tracksOverride = displayedTracks,
+                sortOrder = sortOrder,
+                sortAscending = sortAscending,
+                onSortChange = { order, asc ->
+                    sortOrder = order
+                    sortAscending = asc
+                },
+                onEdit = if (playlist.isLocal) { { editor.edit(playlist) } } else null,
+                onDelete = if (playlist.isLocal) { { confirmDelete = true } } else null
+            )
+        }
     }) { state ->
         LazyColumn(Modifier.fillMaxSize(), state = state,
             contentPadding = PaddingValues(top = LocalHeaderInset.current, bottom = LocalPlayerInset.current + 18.dp)) {
             item {
-                MediaHeader(playlist.label(), tracks, cover = { PlaylistCover(playlist, it) }) {
+                MediaHeader(playlist.label(), displayedTracks, favorite = favorite, cover = { PlaylistCover(playlist, it) }) {
                     Text(pluralStringResource(R.plurals.songs, tracks.size, tracks.size), style = musicTypography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (tracks.isEmpty()) item {
+            if (playlist.isLocal && tracks.isEmpty()) item {
+                Row(Modifier.fillMaxWidth().musicTap { editor.addTo(playlist) }
+                    .padding(horizontal = PageMargin, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_music_plus), null, Modifier.size(30.dp),
+                        tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.playlist_add_music), Modifier.padding(start = 12.dp),
+                        style = musicTypography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                ListDivider()
+            } else if (tracks.isEmpty()) item {
                 Text(stringResource(if (playlist.isSmartFavorites) R.string.empty_favorites else R.string.library_no_songs),
                     Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            items(tracks.size, contentType = { "track" }) { index -> TrackRow(tracks, index) }
-            if (tracks.isNotEmpty()) item { ReleaseSummary(tracks) }
+            items(displayedTracks.size, contentType = { "track" }) { index ->
+                val track = displayedTracks[index]
+                val removeAction: (() -> Unit)? = if (playlist.isLocal) {
+                    {
+                        val playlistName = playlist.title.orEmpty()
+                        scope.launch {
+                            library.playlists.removeTrack(activity.applicationContext, playlist.id, track.mediaId)
+                            Toast.makeText(
+                                activity,
+                                activity.getString(R.string.playlist_removed_track, playlistName),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                } else null
+                TrackRow(displayedTracks, index, onRemoveFromPlaylist = removeAction)
+            }
+            if (displayedTracks.isNotEmpty()) item { ReleaseSummary(displayedTracks) }
         }
+    }
+    if (confirmDelete && playlist.isLocal) {
+        val label = playlist.label()
+        CicadaDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.playlist_delete)) },
+            text = { Text(stringResource(R.string.playlist_delete_confirm, label)) },
+            confirmButton = {
+                MusicTextButton(R.string.delete, bold = true) {
+                    confirmDelete = false
+                    scope.launch {
+                        library.playlists.delete(activity.applicationContext, playlist.id)
+                        Toast.makeText(
+                            activity,
+                            activity.getString(R.string.playlist_deleted, label),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        back()
+                    }
+                }
+            },
+            dismissButton = {
+                MusicTextButton(android.R.string.cancel) { confirmDelete = false }
+            }
+        )
     }
 }
 
 @Composable
 private fun LibraryActions.MediaHeader(
     title: String, tracks: List<MediaItem>, cover: @Composable (Modifier) -> Unit,
-    subtitle: @Composable () -> Unit
+    favorite: Boolean = false, hasDescription: Boolean = false, subtitle: @Composable () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp), Alignment.TopCenter) {
-            val side = ((maxWidth + PageMargin * 2) * .665f).coerceAtMost(330.dp)
-            val shape = RoundedCornerShape(10.dp)
-            cover(Modifier.size(side).shadow(14.dp, shape)
-                .border(.5.dp, colorResource(R.color.contrast_colorOutline), shape))
-        }
-        Text(title, Modifier.padding(top = 17.dp), textAlign = TextAlign.Center, style = musicTypography.titleLarge)
-        subtitle()
-        androidx.compose.animation.AnimatedVisibility(!LocalSongSelection.current.active) {
-            PlayActions(tracks.isNotEmpty(), Modifier.padding(top = 15.dp, bottom = 24.dp)) {
-                playback.playAll(tracks, it)
-            }
-        }
-        DividerLine()
-    }
+    DetailHeader(title, cover, favorite, tracks.isNotEmpty(), !LocalSongSelection.current.active,
+        hasDescription = hasDescription, play = { playback.playAll(tracks, it) }, subtitle = subtitle)
 }
 
 @Composable
@@ -306,7 +383,7 @@ private fun ReleaseSummary(tracks: List<MediaItem>, label: String? = null) {
 internal const val ABOUT_SECTION = "about"
 
 // Continue the last section's surface through the player inset and any
-// remaining viewport space. An album can also have shelves after its bio.
+// remaining viewport space on artist pages.
 @Composable
 internal fun Modifier.aboutFooter(list: LazyListState): Modifier {
     val color = MaterialTheme.colorScheme.surfaceContainer
@@ -355,7 +432,7 @@ private fun LibraryActions.GenrePage(tracks: List<MediaItem>) {
 }
 
 @Composable
-internal fun LibraryActions.TrackShelf(tracks: List<MediaItem>, artistPage: Boolean = false, quickFavorite: Boolean = false) {
+internal fun LibraryActions.TrackShelf(tracks: List<MediaItem>, artistPage: Boolean = false) {
     if (tracks.isEmpty()) return
     val rows = 4
     val columns = (tracks.size + rows - 1) / rows
@@ -372,7 +449,7 @@ internal fun LibraryActions.TrackShelf(tracks: List<MediaItem>, artistPage: Bool
                         val meta = tracks[index].mediaMetadata
                         val caption = if (artistPage) listOfNotNull(meta.albumTitle, meta.releaseYear?.toString())
                             .joinToString(" · ").ifBlank { null } else null
-                        TrackRow(tracks, index, caption = caption, quickFavorite = quickFavorite,
+                        TrackRow(tracks, index, caption = caption,
                             showDivider = index < end - 1)
                     }
                 }

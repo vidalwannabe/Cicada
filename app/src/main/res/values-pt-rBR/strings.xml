@@ -173,4 +173,17 @@
     <string name="category_eps">EPs</string>
     <string name="category_live">Ao vivo</string>
     <string name="category_soundtracks">Trilhas sonoras</string>
+    <string name="play_last">Tocar por último</string>
+    <string name="sort_by">Ordenar por</string>
+    <string name="sort_playlist_order">Ordem da playlist</string>
+    <string name="sort_release_date">Data de lançamento</string>
+    <string name="sort_date_added">Adicionado</string>
+    <string name="playlist_edit">Editar playlist</string>
+    <string name="playlist_delete">Excluir playlist</string>
+    <string name="playlist_delete_confirm">Excluir \"%1$s\"? Seus arquivos de áudio não serão apagados.</string>
+    <string name="playlist_remove_track">Remover da playlist</string>
+    <string name="playlist_deleted">%1$s excluída</string>
+    <string name="playlist_removed_track">Removida de %1$s</string>
+    <string name="menu_favorite">Favoritar</string>
+    <string name="menu_undo_favorite">Desfazer favorito</string>
 </resources>

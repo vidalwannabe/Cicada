@@ -3,6 +3,8 @@ package com.vidalwannabe.cicada.ui.compose.library
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.vidalwannabe.cicada.designsystem.layouts.ShelfLayout
+import com.vidalwannabe.cicada.designsystem.layouts.shelfLayout
 
 class SnappingShelfTest {
     @Test fun phoneRowsLeaveTheSamePreviewRegardlessOfItemCount() {

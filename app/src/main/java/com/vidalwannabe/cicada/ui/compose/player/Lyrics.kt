@@ -1,11 +1,9 @@
 package com.vidalwannabe.cicada.ui.compose.player
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -20,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -28,25 +25,34 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.vidalwannabe.cicada.R
-import com.vidalwannabe.cicada.designsystem.CicadaMotion
 import com.vidalwannabe.cicada.logic.utils.LrcUtils.Label
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils.Lyric
 import com.vidalwannabe.cicada.ui.components.lyrics.*
-import com.vidalwannabe.cicada.ui.compose.musicTap
-import com.vidalwannabe.cicada.ui.compose.musicTypography
 import kotlinx.coroutines.delay
+import com.vidalwannabe.cicada.designsystem.interaction.HapticCue
+import com.vidalwannabe.cicada.designsystem.interaction.rememberHaptic
+import com.vidalwannabe.cicada.designsystem.effects.lyricFade
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.LyricsMotion
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.player.PlayerLayout
+import com.vidalwannabe.cicada.designsystem.components.player.playerPrimary
+import com.vidalwannabe.cicada.designsystem.components.player.playerSecondary
 
 @Composable
-internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boolean) {
+internal fun Lyrics(
+    player: MediaController, lyrics: List<Lyric>, playing: Boolean, revealControls: () -> Boolean
+) {
+    val reveal by rememberUpdatedState(revealControls)
     val track = player.currentMediaItem?.mediaId
     if (lyrics.isEmpty()) {
         var show by remember(track) { mutableStateOf(false) }
         LaunchedEffect(track) { delay(450); show = true }
-        AnimatedVisibility(show, enter = fadeIn(tween(220))) {
+        AnimatedVisibility(show, enter = fadeIn(LyricsMotion.empty)) {
             Column(Modifier.fillMaxSize().padding(horizontal = 30.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(painterResource(R.drawable.ic_nowplaying_lyrics), null, Modifier.size(42.dp), secondary)
-                Text(stringResource(R.string.no_lyric_found), Modifier.padding(top = 12.dp), primary,
+                Icon(painterResource(R.drawable.ic_nowplaying_lyrics), null, Modifier.size(42.dp), playerSecondary)
+                Text(stringResource(R.string.no_lyric_found), Modifier.padding(top = 12.dp), playerPrimary,
                     style = musicTypography.titleLarge, textAlign = TextAlign.Center)
             }
         }
@@ -56,7 +62,7 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
     key(track, lyrics, duration) {
         val lines = remember { presentedLyrics(lyrics, duration) }
         val timeline = remember { LyricTimeline(lines) }
-        val view = LocalView.current
+        val feedback = rememberHaptic(HapticCue.Action)
         val density = LocalDensity.current.density
         val motion = remember(density) { VerseMotion(density) }
         val timed = remember { lines.any { it.startTimestamp != null } }
@@ -98,11 +104,13 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
             // The controls animate the viewport height. Keep the singing line
             // anchored when they disappear or return.
             val inset = if (!timed) 26.dp else minOf(maxWidth * .18f, 76.dp, maxHeight * .28f)
-            val margin = if (maxWidth < 360.dp) 24.dp else 32.dp
+            val margin = PlayerLayout.inset(maxWidth < 360.dp)
             LazyColumn(
                 Modifier.fillMaxSize().lyricFade().pointerInput(Unit) {
                     awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        // The first tap reveals hidden controls without seeking to this verse.
+                        if (reveal()) down.consume()
                         touching = true
                         try {
                             do {
@@ -125,7 +133,7 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
                     val selected = row in active || start == null
                     val seek = if (start != null && player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
                         Modifier.musicTap(scale = .97f) {
-                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            feedback()
                             browsing = false
                             requestedLine = row
                             player.seekTo(start)
@@ -135,8 +143,8 @@ internal fun Lyrics(player: MediaController, lyrics: List<Lyric>, playing: Boole
                         // A future instrumental break must not leave an empty verse
                         // between lyrics. Keep the outgoing slot until scrolling settles.
                         AnimatedVisibility(selected,
-                            enter = expandVertically(tween(230), expandFrom = Alignment.Top) + fadeIn(tween(160)),
-                            exit = shrinkVertically(tween(230, delayMillis = CicadaMotion.LYRIC_SCROLL_MS.toInt()),
+                            enter = expandVertically(LyricsMotion.breakIn, expandFrom = Alignment.Top) + fadeIn(LyricsMotion.breakTint),
+                            exit = shrinkVertically(LyricsMotion.breakOut,
                                 shrinkTowards = Alignment.Top)) {
                             Box(Modifier.fillMaxWidth().padding(horizontal = margin, vertical = 10.dp)) {
                                 Instrumental(line, position)

@@ -123,26 +123,32 @@ internal class PlaybackConnection(
         }
     }
 
-    override fun enqueueNext(items: List<MediaItem>) {
+    override fun enqueueNext(items: List<MediaItem>) = enqueue(items, next = true)
+
+    override fun enqueueLast(items: List<MediaItem>) = enqueue(items, next = false)
+
+    private fun enqueue(items: List<MediaItem>, next: Boolean) {
         val player = active.value ?: return
-        if (items.isEmpty()) return
-        if (player.mediaItemCount == 0) {
-            player.setMediaItems(items)
-            player.prepare()
-        } else {
-            player.addMediaItems(player.currentMediaItemIndex + 1, items)
+        when (val plan = QueueInsert.plan(player.mediaItemCount, player.currentMediaItemIndex, items, next)) {
+            QueueInsert.None -> Unit
+            is QueueInsert.Replace -> {
+                player.setMediaItems(plan.items)
+                player.prepare()
+            }
+            is QueueInsert.InsertAt -> player.addMediaItems(plan.index, plan.items)
+            is QueueInsert.Append -> player.addMediaItems(plan.items)
         }
     }
 
-    override fun playFrom(items: List<MediaItem>, index: Int) {
-        start(items, QueueStart.selection(items.size, index) ?: return)
+    override fun playFrom(items: List<MediaItem>, index: Int, positionMs: Long) {
+        start(items, QueueStart.selection(items.size, index) ?: return, positionMs)
     }
 
     override fun playAll(items: List<MediaItem>, shuffle: Boolean) {
         start(items, QueueStart.all(items.size, shuffle))
     }
 
-    private fun start(items: List<MediaItem>, plan: QueueStart) {
+    private fun start(items: List<MediaItem>, plan: QueueStart, positionMs: Long = C.TIME_UNSET) {
         val player = active.value ?: return
         RadioSession.reset()
         plan.shuffle?.let { player.shuffleModeEnabled = it }
@@ -151,7 +157,7 @@ internal class PlaybackConnection(
             player.setMediaItems(items)
             player.seekToDefaultPosition(plan.index ?: return)
         } else {
-            player.setMediaItems(items, plan.index ?: 0, C.TIME_UNSET)
+            player.setMediaItems(items, plan.index ?: 0, positionMs)
             if (plan.index == null) return
         }
         player.prepare()

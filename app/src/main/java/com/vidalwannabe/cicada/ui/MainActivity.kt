@@ -30,8 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.OptIn
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.media3.common.util.UnstableApi
@@ -55,10 +53,9 @@ import com.vidalwannabe.cicada.ui.compose.player.PlayerSessionListener
  *
  * @author AkaneTan, nift4
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : CicadaActivity() {
 
     companion object {
-        private const val PERMISSION_READ_MEDIA_AUDIO = 100
         const val PLAYBACK_AUTO_START_FOR_FGS = "AutoStartFgs"
     }
 
@@ -67,6 +64,13 @@ class MainActivity : AppCompatActivity() {
     val startingActivity = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {}
+
+    private val requestAudio = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) updateLibrary() else {
+            reportFullyDrawn()
+            needsAudioAccess = true
+        }
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private var ready = false
@@ -95,7 +99,7 @@ class MainActivity : AppCompatActivity() {
             intent?.extras?.getBoolean(PLAYBACK_AUTO_START_FOR_FGS, false) == true ||
                 appPreferences().getBooleanStrict("autoplay", false)
             )
-        window.decorView.setBackgroundColor(ContextCompat.getColor(this, R.color.contrast_colorBackground))
+        window.setBackgroundDrawableResource(R.color.contrast_colorBackground)
         playbackConnection = PlaybackConnection(this, playerSessionListener) {
             consumeAutoPlay()
         }
@@ -107,7 +111,7 @@ class MainActivity : AppCompatActivity() {
         if (hasAudioAccess()) {
             if (libraryViewModel.mediaItemList.value == null) updateLibrary() else reportFullyDrawn()
         } else {
-            ActivityCompat.requestPermissions(this, arrayOf(audioPermission), PERMISSION_READ_MEDIA_AUDIO)
+            requestAudio.launch(audioPermission)
         }
     }
 
@@ -136,29 +140,6 @@ class MainActivity : AppCompatActivity() {
         Choreographer.getInstance().postFrameCallback {
             handler.postAtFrontOfQueueAsync {
                 super.reportFullyDrawn()
-            }
-        }
-    }
-
-    /**
-     * onRequestPermissionResult:
-     *   Update library after permission is granted.
-     */
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-
-        if (requestCode == PERMISSION_READ_MEDIA_AUDIO) {
-            if (grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
-            ) {
-                updateLibrary()
-            } else {
-                reportFullyDrawn()
-                needsAudioAccess = true
             }
         }
     }

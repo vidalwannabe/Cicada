@@ -1,0 +1,11 @@
+<resources>
+    <string name="playlist_new">Nova playlist</string>
+    <string name="playlist_name">Nome da playlist</string>
+    <string name="playlist_add_to">Adicionar a uma playlist</string>
+    <string name="playlist_add_music">Adicionar músicas</string>
+    <string name="playlist_name_taken">Já existe uma playlist com esse nome.</string>
+    <string name="playlist_save_error">Não foi possível salvar a playlist.</string>
+    <string name="playlist_saved">Salvo em %1$s</string>
+    <string name="playlist_already">Já adicionada</string>
+    <string name="playlist_favorite_label">Favorita</string>
+</resources>

@@ -14,7 +14,7 @@ import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.observeValue
 import org.json.JSONArray
 
-private const val FAVORITE_ALBUMS = "favorite_albums"
+internal const val FAVORITE_ALBUMS = "favorite_albums"
 
 internal fun Store.Album.favoriteKey(): String {
     id?.let { return "album:$it" }

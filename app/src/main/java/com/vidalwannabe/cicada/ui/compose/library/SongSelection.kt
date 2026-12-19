@@ -3,23 +3,14 @@ package com.vidalwannabe.cicada.ui.compose.library
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vidalwannabe.cicada.ui.compose.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.vidalwannabe.cicada.R
+import com.vidalwannabe.cicada.designsystem.foundation.CicadaColors
+import com.vidalwannabe.cicada.designsystem.components.rows.SelectionStyle
+import com.vidalwannabe.cicada.designsystem.components.rows.DividerLine
 
 internal val LocalSongSelection = staticCompositionLocalOf<SongSelection> { error("Missing selection host") }
 
@@ -77,17 +71,18 @@ internal fun LibraryActions.SelectionHost(enabled: Boolean, content: @Composable
             LocalSongSelection provides selection,
             LocalFavorites provides ids,
             LocalAlbumFavorites provides albumFavoriteKeys(),
+            LocalPlaylistFavorites provides favoritePlaylistKeys(),
             LocalCurrentTrack provides state?.item?.mediaId,
-            LocalPlayerInset provides (inset + if (selection.active) 56.dp else 0.dp)
+            LocalPlayerInset provides (inset + if (selection.active) SelectionStyle.toolbarHeight else 0.dp)
         ) { content() }
         BackHandler(enabled && selection.active) { selection.close() }
         AnimatedVisibility(
             selection.active,
             Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut()
+            enter = SelectionStyle.enter,
+            exit = SelectionStyle.exit
         ) {
-            Surface(color = colorResource(R.color.contrast_colorBackgroundBottomNav)) {
+            Surface(color = CicadaColors.bottomBar) {
                 Column(Modifier.padding(bottom = inset)) {
                     DividerLine()
                     SelectionActions(selection)
@@ -124,7 +119,7 @@ private fun LibraryActions.SelectionActions(selection: SongSelection) {
         if (songs.isNotEmpty()) action(songs)
         selection.close()
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).heightIn(min = 54.dp),
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).heightIn(min = SelectionStyle.toolbarHeight - .5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
         TextButton(onClick = {
             act { songs ->
@@ -142,6 +137,10 @@ private fun LibraryActions.SelectionActions(selection: SongSelection) {
             Text(stringResource(R.string.favorite_selection), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
         }
         val colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+        val editor = LocalPlaylistEditor.current
+        IconButton({ act { editor.choose(it) } }, enabled = enabled, colors = colors) {
+            Icon(painterResource(R.drawable.ic_music_plus), stringResource(R.string.playlist_add_to), Modifier.size(22.dp))
+        }
         IconButton({ act { playback.playAll(it, false) } }, enabled = enabled, colors = colors) {
             Icon(painterResource(R.drawable.ic_apple_play), stringResource(R.string.player_play), Modifier.size(19.dp))
         }
@@ -154,18 +153,5 @@ private fun LibraryActions.SelectionActions(selection: SongSelection) {
         } }, enabled = enabled, colors = colors) {
             Icon(painterResource(R.drawable.ic_playlist_play), stringResource(R.string.play_next), Modifier.size(25.dp))
         }
-    }
-}
-
-@Composable
-internal fun SelectionMark(checked: Boolean, modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.primary
-    val fill by androidx.compose.animation.animateColorAsState(
-        if (checked) accent else Color.Transparent, label = "Selection"
-    )
-    Box(modifier.size(23.dp).background(fill, CircleShape)
-        .border(1.5.dp, if (checked) accent else MaterialTheme.colorScheme.onSurface.copy(.27f), CircleShape),
-        contentAlignment = Alignment.Center) {
-        if (checked) Icon(painterResource(R.drawable.ic_check_mark), null, Modifier.size(16.dp), Color.White)
     }
 }

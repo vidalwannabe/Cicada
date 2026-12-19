@@ -23,7 +23,7 @@ object DatabaseUtils {
             withContext(Dispatchers.IO) {
                 val database = AppDatabase.getInstance(context)
                 val playlistDao = database.playlistDao()
-                internalList = playlistDao.getAllPlaylists().toMutableList()
+                internalList = playlistDao.getBuiltInPlaylists().toMutableList()
                 val favouritePlaylist = internalList.find { it.playlist.name == "favourite" }
                 if (favouritePlaylist == null) {
                     val newPlaylist = Playlist(0, "favourite", null)

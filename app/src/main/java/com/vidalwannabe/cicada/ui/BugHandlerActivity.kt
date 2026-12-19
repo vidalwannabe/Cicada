@@ -26,7 +26,6 @@ import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import com.vidalwannabe.cicada.BuildConfig
 import com.vidalwannabe.cicada.R
 import com.vidalwannabe.cicada.ui.compose.CrashReport
@@ -38,7 +37,7 @@ import java.util.Locale
  * BugHandlerActivity:
  *   An activity makes crash reporting easier.
  */
-class BugHandlerActivity : AppCompatActivity() {
+class BugHandlerActivity : CicadaActivity() {
 
     companion object {
         private const val TAG = "BugHandlerActivity"

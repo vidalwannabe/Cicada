@@ -5,16 +5,13 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
-import com.vidalwannabe.cicada.designsystem.CicadaMotion
+import com.vidalwannabe.cicada.designsystem.motion.LyricsMotion
 import com.vidalwannabe.cicada.logic.CicadaPlaybackService
 import com.vidalwannabe.cicada.ui.components.lyrics.LyricClock
 import kotlin.math.abs
@@ -89,7 +86,7 @@ internal class VerseMotion(private val density: Float) {
         try {
             list.scroll {
                 var consumed = 0f
-                val spec = tween<Float>(CicadaMotion.LYRIC_SCROLL_MS.toInt(), easing = LinearEasing)
+                val spec = LyricsMotion.scroll
                 animate(0f, 1f, animationSpec = spec) { time, _ ->
                     consumed += scrollBy(distance * verseProgress(time, 0) - consumed)
                     elapsed = time
@@ -127,12 +124,12 @@ internal fun Modifier.verseMotion(
         !playing -> .46f
         else -> (.38f - .05f * rank).coerceAtLeast(.16f)
     }
-    val ink by animateFloatAsState(target, tween(if (selected) CicadaMotion.LYRIC_FOCUS_MS else 315), label = "Verse emphasis")
+    val ink by animateFloatAsState(target, if (selected) LyricsMotion.focus else LyricsMotion.dim, label = "Verse emphasis")
     val scale by animateFloatAsState(if (clear) 1f else .976f,
-        spring(.88f, 245f), label = "Verse scale")
+        LyricsMotion.scale, label = "Verse scale")
     val blur = if (clear) 0f else (.72f + rank * .61f).coerceAtMost(VerseMotion.MAX_BLUR)
     val radius by animateFloatAsState(with(LocalDensity.current) { blur.dp.toPx() },
-        tween(if (clear) 180 else 300), label = "Verse focus")
+        if (clear) LyricsMotion.sharpen else LyricsMotion.soften, label = "Verse focus")
     return graphicsLayer {
         compositingStrategy = CompositingStrategy.ModulateAlpha
         transformOrigin = TransformOrigin(if (alignEnd) 1f else 0f, .5f)
@@ -141,21 +138,5 @@ internal fun Modifier.verseMotion(
         alpha = ink
         translationY = motion.trailingOffset(index)
         renderEffect = motion.effect(radius)
-    }
-}
-
-internal fun Modifier.lyricFade() = graphicsLayer {
-    compositingStrategy = CompositingStrategy.Offscreen
-}.drawWithCache {
-    val fade = minOf(36.dp.toPx(), size.height / 3f)
-    val top = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = fade)
-    val bottom = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - fade)
-    onDrawWithContent {
-        drawContent()
-        if (fade > 0f) {
-            drawRect(top, size = Size(size.width, fade), blendMode = BlendMode.DstIn)
-            drawRect(bottom, topLeft = Offset(0f, size.height - fade), size = Size(size.width, fade),
-                blendMode = BlendMode.DstIn)
-        }
     }
 }

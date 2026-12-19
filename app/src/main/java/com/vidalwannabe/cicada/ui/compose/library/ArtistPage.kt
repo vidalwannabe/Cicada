@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -25,8 +26,26 @@ import com.vidalwannabe.cicada.logic.utils.Note
 import com.vidalwannabe.cicada.logic.utils.PlayCounts
 import com.vidalwannabe.cicada.logic.utils.MediaStoreUtils as Store
 import com.vidalwannabe.cicada.ui.compose.*
+import com.vidalwannabe.cicada.designsystem.layouts.PageMargin
+import com.vidalwannabe.cicada.designsystem.layouts.Layout
+import com.vidalwannabe.cicada.designsystem.interaction.LocalSystemBarOverrides
+import com.vidalwannabe.cicada.designsystem.navigation.ToolbarHeight
+import com.vidalwannabe.cicada.designsystem.navigation.MusicHeader
+import com.vidalwannabe.cicada.designsystem.effects.recordBackdrop
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.foundation.CicadaColors
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.menus.CicadaMenu
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuAction
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuExpandHeader
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuGroupDivider
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuPreview
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuSortChoice
+import com.vidalwannabe.cicada.designsystem.components.rows.ShelfHeading
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicIconButton
+import com.vidalwannabe.cicada.designsystem.components.artwork.Artwork
 
-private const val STARRED_ARTISTS = "starred_artists"
+internal const val STARRED_ARTISTS = "starred_artists"
 
 @Composable
 internal fun LibraryActions.starredArtists(): Set<String> {
@@ -47,17 +66,12 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
         "compilation" to R.string.category_compilations, "ep" to R.string.category_eps,
         "live" to R.string.category_live, "soundtrack" to R.string.category_soundtracks
     )
-    val releases = remember(artist) {
+    var albumSort by rememberSaveable(artist.id, nameKey) { mutableStateOf(ArtistAlbumSort.RELEASE_DATE) }
+    var albumSortAsc by rememberSaveable(artist.id, nameKey) { mutableStateOf(false) }
+    val releases = remember(artist, albumSort, albumSortAsc) {
         artist.albumList.distinct().groupBy { album ->
             album.songList.firstNotNullOfOrNull { it.mediaMetadata.extras?.getString("ReleaseType") } ?: "album"
-        }.mapValues { (_, albums) ->
-            albums.sortedWith(compareByDescending<Store.Album> { album ->
-                album.songList.firstNotNullOfOrNull { it.mediaMetadata.extras?.getString("ReleaseDate") }
-                    ?: album.albumYear?.toString()
-            }.thenByDescending { album ->
-                album.songList.maxOfOrNull { it.mediaMetadata.extras?.getLong("AddDate") ?: 0L }
-            })
-        }
+        }.mapValues { (_, albums) -> sortArtistAlbums(albums, albumSort, albumSortAsc) }
     }
 
     val related = relatedMusic(songs)
@@ -94,7 +108,7 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
     val layer = rememberGraphicsLayer()
     val tint by animateColorAsState(if (collapsed) MaterialTheme.colorScheme.primary else Color.White,
         label = "Artist actions")
-    val circle by animateColorAsState(if (collapsed) colorResource(R.color.music_control)
+    val circle by animateColorAsState(if (collapsed) CicadaColors.control
         else Color.Black.copy(.32f), label = "Artist button surface")
     val selection = LocalSongSelection.current
     val darkStatus = !collapsed && !selection.active
@@ -173,20 +187,66 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                     activity.appPreferences().edit { putStringSet(STARRED_ARTISTS, next) }
                 }
                 Box {
+                    var sortExpanded by remember { mutableStateOf(false) }
+                    LaunchedEffect(menu) { if (!menu) sortExpanded = false }
                     MusicIconButton(R.drawable.ic_ellipsis, R.string.player_more, tint = tint, background = circle) { menu = true }
                     CicadaMenu(menu, { menu = false }) {
-                        MenuAction({ Text(stringResource(R.string.radio_create)) }, {
+                        if (artist.albumList.size > 1) {
+                            MenuExpandHeader(
+                                label = stringResource(R.string.sort_by),
+                                expanded = sortExpanded,
+                                icon = R.drawable.ic_apple_sort,
+                                onClick = { sortExpanded = !sortExpanded },
+                                showDivider = sortExpanded
+                            )
+                            if (sortExpanded) {
+                                val entries = ArtistAlbumSort.entries
+                                entries.forEachIndexed { index, option ->
+                                    val active = option == albumSort
+                                    MenuSortChoice(
+                                        label = stringResource(option.labelRes),
+                                        selected = active,
+                                        ascending = if (active) albumSortAsc else option.defaultAscending,
+                                        showDivider = index < entries.lastIndex,
+                                        onClick = {
+                                            if (active) albumSortAsc = !albumSortAsc else {
+                                                albumSort = option
+                                                albumSortAsc = option.defaultAscending
+                                            }
+                                            sortExpanded = false
+                                            menu = false
+                                        }
+                                    )
+                                }
+                            }
+                            MenuGroupDivider()
+                        }
+                        MenuAction({ Text(stringResource(R.string.player_play)) }, {
                             menu = false
-                            activity.playStation(songs, related = true)
-                        }, songs.isNotEmpty(), R.drawable.ic_radio)
-                        MenuAction({ Text(stringResource(R.string.music_shuffle)) }, {
+                            playback.playAll(songs, false)
+                        }, songs.isNotEmpty(), R.drawable.ic_apple_play)
+                        MenuAction({ Text(stringResource(R.string.shuffle)) }, {
                             menu = false
                             playback.playAll(songs, true)
                         }, songs.isNotEmpty(), R.drawable.ic_shuffle)
                         MenuAction({ Text(stringResource(R.string.play_next)) }, {
                             menu = false
                             playback.enqueueNext(songs)
-                        }, songs.isNotEmpty(), R.drawable.ic_playlist_play, showDivider = false)
+                        }, songs.isNotEmpty(), R.drawable.ic_playlist_play)
+                        MenuAction({ Text(stringResource(R.string.play_last)) }, {
+                            menu = false
+                            playback.enqueueLast(songs)
+                        }, songs.isNotEmpty(), R.drawable.ic_playlist_play_last, showDivider = false)
+                        MenuGroupDivider()
+                        MenuAction({ Text(stringResource(R.string.radio_create)) }, {
+                            menu = false
+                            activity.playStation(songs, related = true)
+                        }, songs.isNotEmpty(), R.drawable.ic_radio, showDivider = false)
+                        MenuGroupDivider()
+                        MenuAction({ Text(stringResource(R.string.home_menu_settings)) }, {
+                            menu = false
+                            openSettings()
+                        }, icon = R.drawable.ic_settings, showDivider = false)
                     }
                 }
             }
@@ -202,5 +262,53 @@ internal fun LibraryActions.ArtistPage(artist: Store.Artist, back: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun LibraryActions.ArtistMenu(
+    artist: Store.Artist,
+    expanded: Boolean,
+    onDismiss: () -> Unit
+) {
+    val name = artist.label()
+    val nameKey = name.lowercase()
+    val favorites = starredArtists()
+    val saved = nameKey in favorites
+    val songs = artist.songList
+    val hasTracks = songs.isNotEmpty()
+    CicadaMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        MenuPreview(artist.portrait(), name, null)
+        MenuAction({ Text(stringResource(R.string.player_play)) }, {
+            onDismiss()
+            playback.playAll(songs, false)
+        }, hasTracks, R.drawable.ic_apple_play)
+        MenuAction({ Text(stringResource(R.string.shuffle)) }, {
+            onDismiss()
+            playback.playAll(songs, true)
+        }, hasTracks, R.drawable.ic_shuffle)
+        MenuAction({ Text(stringResource(R.string.play_next)) }, {
+            onDismiss()
+            playback.enqueueNext(songs)
+        }, hasTracks, R.drawable.ic_playlist_play)
+        MenuAction({ Text(stringResource(R.string.play_last)) }, {
+            onDismiss()
+            playback.enqueueLast(songs)
+        }, hasTracks, R.drawable.ic_playlist_play_last, showDivider = false)
+        MenuGroupDivider()
+        MenuAction({ Text(stringResource(R.string.radio_create)) }, {
+            onDismiss()
+            activity.playStation(songs, related = true)
+        }, hasTracks, R.drawable.ic_radio)
+        MenuAction(
+            { Text(stringResource(if (saved) R.string.menu_undo_favorite else R.string.menu_favorite)) },
+            {
+                onDismiss()
+                val next = if (saved) favorites - nameKey else favorites + nameKey
+                activity.appPreferences().edit { putStringSet(STARRED_ARTISTS, next) }
+            },
+            icon = if (saved) R.drawable.ic_star_slash else R.drawable.ic_star,
+            showDivider = false
+        )
     }
 }

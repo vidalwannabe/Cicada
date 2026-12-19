@@ -18,6 +18,16 @@ import com.vidalwannabe.cicada.core.recommendation.*
 import com.vidalwannabe.cicada.ui.compose.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.vidalwannabe.cicada.designsystem.navigation.LocalHeaderInset
+import com.vidalwannabe.cicada.designsystem.foundation.musicTypography
+import com.vidalwannabe.cicada.designsystem.motion.musicTap
+import com.vidalwannabe.cicada.designsystem.components.inputs.MusicField
+import com.vidalwannabe.cicada.designsystem.components.menus.CicadaMenu
+import com.vidalwannabe.cicada.designsystem.components.menus.MenuAction
+import com.vidalwannabe.cicada.designsystem.components.rows.Section
+import com.vidalwannabe.cicada.designsystem.components.preferences.PreferenceRow
+import com.vidalwannabe.cicada.designsystem.components.buttons.MusicTextButton
+import com.vidalwannabe.cicada.designsystem.components.dialogs.CicadaDialog
 
 private val SmartRule.label get() = when (this) {
     SmartRule.NEVER_PLAYED -> R.string.smart_never
@@ -51,14 +61,24 @@ internal fun LibraryActions.SmartPage(route: Route, back: () -> Unit) {
                 PreferenceRow(stringResource(R.string.smart_create), onClick = { editor = "" })
             }
             items(saved, key = { it.name }) { playlist ->
-                PreferenceRow(playlist.name, onClick = { open(Route(Page.SMART_LIST, title = playlist.name)) }) {
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        MusicIconButton(R.drawable.ic_ellipsis, R.string.library_more) { menu = true }
-                        CicadaMenu(menu, { menu = false }) {
-                            MenuAction({ Text(stringResource(R.string.library_edit)) }, { menu = false; editor = playlist.name })
-                            MenuAction({ Text(stringResource(R.string.delete)) }, { menu = false; deleting = playlist.name }, showDivider = false)
-                        }
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    PreferenceRow(playlist.name,
+                        onClick = { open(Route(Page.SMART_LIST, title = playlist.name)) },
+                        onLongClick = { menu = true })
+                    CicadaMenu(menu, { menu = false }) {
+                        MenuAction(
+                            { Text(stringResource(R.string.library_edit)) },
+                            { menu = false; editor = playlist.name },
+                            icon = R.drawable.ic_edit
+                        )
+                        MenuAction(
+                            { Text(stringResource(R.string.delete)) },
+                            { menu = false; deleting = playlist.name },
+                            icon = R.drawable.ic_trash,
+                            destructive = true,
+                            showDivider = false
+                        )
                     }
                 }
             }
@@ -70,7 +90,7 @@ internal fun LibraryActions.SmartPage(route: Route, back: () -> Unit) {
         }
     }
     deleting?.let { name ->
-        AlertDialog(onDismissRequest = { deleting = null }, title = { Text(stringResource(R.string.smart_remove, name)) },
+        CicadaDialog(onDismissRequest = { deleting = null }, title = { Text(stringResource(R.string.smart_remove, name)) },
             confirmButton = { MusicTextButton(R.string.delete) { store.delete(name); deleting = null } },
             dismissButton = { MusicTextButton(android.R.string.cancel) { deleting = null } })
     }
@@ -92,7 +112,7 @@ private fun PlaylistEditor(
     var decade by rememberSaveable { mutableStateOf(initial.decade) }
     var limit by rememberSaveable { mutableIntStateOf(initial.limit) }
     val duplicate = initial.name.isEmpty() && saved.any { it.name.equals(name.trim(), true) }
-    AlertDialog(onDismissRequest = close,
+    CicadaDialog(onDismissRequest = close,
         title = { Text(stringResource(if (initial.name.isEmpty()) R.string.smart_create else R.string.smart_edit)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -122,21 +142,30 @@ private fun <T : Any> ChoiceField(
     any: Boolean = true, select: (T?) -> Unit
 ) {
     var show by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).musicTap { show = true },
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(label), Modifier.weight(1f))
-        Text(value?.let { text(it) } ?: stringResource(R.string.smart_any),
-            Modifier.weight(1f, fill = false), color = MaterialTheme.colorScheme.primary)
-    }
-    if (show) AlertDialog(onDismissRequest = { show = false }, title = { Text(stringResource(label)) },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 340.dp)) {
-                if (any) item { Text(stringResource(R.string.smart_any),
-                    Modifier.fillMaxWidth().musicTap { select(null); show = false }.padding(vertical = 14.dp)) }
-                items(options) { option ->
-                    Text(text(option), Modifier.fillMaxWidth().musicTap { select(option); show = false }.padding(vertical = 14.dp),
-                        color = if (option == value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                }
+    Box {
+        Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).musicTap { show = true },
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(label), Modifier.weight(1f))
+            Text(value?.let { text(it) } ?: stringResource(R.string.smart_any),
+                Modifier.weight(1f, fill = false), color = MaterialTheme.colorScheme.primary)
+        }
+        CicadaMenu(expanded = show, onDismissRequest = { show = false }) {
+            if (any) {
+                MenuAction(
+                    text = { Text(stringResource(R.string.smart_any)) },
+                    checked = value == null,
+                    showDivider = options.isNotEmpty(),
+                    onClick = { select(null); show = false }
+                )
             }
-        }, confirmButton = { MusicTextButton(android.R.string.cancel) { show = false } })
+            options.forEachIndexed { index, option ->
+                MenuAction(
+                    text = { Text(text(option)) },
+                    checked = option == value,
+                    showDivider = index < options.lastIndex,
+                    onClick = { select(option); show = false }
+                )
+            }
+        }
+    }
 }
